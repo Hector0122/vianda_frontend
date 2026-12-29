@@ -17,8 +17,14 @@ const ANTOJOS = [
   { label: '🌮 Mexicano', antojo: 'algo mexicano' },
 ]
 
-// Las sugerencias sobreviven a cambiar de pestaña.
+// Las sugerencias sobreviven a cambiar de pestaña y a recargar (la app se actualiza sola).
+const IDEAS = 'vianda.ideas.1' // cambia cuando cambia la forma de Receta
 let ultimas: { modo: Modo; recetas: Receta[] } = { modo: 'casa', recetas: [] }
+try {
+  ultimas = JSON.parse(sessionStorage.getItem(IDEAS) ?? 'null') ?? ultimas
+} catch {
+  /* sin almacenamiento: empieza vacío */
+}
 
 /** Botón que no se puede tocar dos veces mientras trabaja. */
 function Accion({ texto, exito, hacer }: { texto: string; exito: string; hacer: () => Promise<unknown> }) {
@@ -133,6 +139,11 @@ export function Cocinar({ datos }: { datos: Todo }) {
     try {
       ultimas = { modo, recetas: (await api.cocinar(modo, texto)).recetas }
       setRecetas(ultimas.recetas)
+      try {
+        sessionStorage.setItem(IDEAS, JSON.stringify(ultimas))
+      } catch {
+        /* sin almacenamiento: siguen en memoria */
+      }
     } catch (err) {
       setError((err as Error).message)
     } finally {
