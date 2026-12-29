@@ -5,8 +5,12 @@ export interface Env {
   /** Llave personal: todo /api/* exige `Authorization: Bearer <SYNC_TOKEN>`. */
   SYNC_TOKEN?: string
   GROQ_API_KEY?: string
+  /** Workers AI: las fotos de las recetas. */
+  AI: Ai
   /** Solo para la prueba E2E: apunta a un Groq falso. */
   GROQ_URL?: string
+  /** Solo para la prueba E2E: apunta a una IA de fotos falsa. */
+  FOTO_URL?: string
 }
 
 /** Error con estado HTTP; index.ts lo convierte en `{ error }`. */

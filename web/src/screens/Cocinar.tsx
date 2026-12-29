@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import * as api from '../api'
 import { intentar, Spinner } from '../components'
 import { dibujo, repartir } from '../lib'
@@ -44,6 +44,26 @@ function Accion({ texto, exito, hacer }: { texto: string; exito: string; hacer: 
   )
 }
 
+/** La foto del platillo. Mientras llega, o si no sale, los dibujos. */
+function Portada({ r, grupo, dibujos }: { r: Receta; grupo: string; dibujos: string[] }) {
+  const platillo = r.foto ?? `${r.nombre}. ${[...r.ingredientes, ...r.faltan].map((i) => i.producto).join(', ')}`.slice(0, 500)
+  const [url, setUrl] = useState<string | null>() // undefined: en camino; null: no salió
+  useEffect(() => {
+    let vigente = true
+    api.foto(platillo).then(
+      (u) => vigente && setUrl(u),
+      () => vigente && setUrl(null),
+    )
+    return () => void (vigente = false)
+  }, [platillo])
+  if (url) return <img className="portada foto" src={url} alt="Idea de cómo podría quedar" />
+  return (
+    <span className={`portada g-${grupo}${url === undefined ? ' en-camino' : ''}`} aria-hidden="true">
+      {dibujos.join(' ')}
+    </span>
+  )
+}
+
 export function Tarjeta({ r, productos, children }: { r: Receta; productos: Producto[]; children: React.ReactNode }) {
   const { tienes, faltan } = repartir(r, productos)
   const porAgregar = faltan.filter((i) => !i.enLista)
@@ -67,9 +87,7 @@ export function Tarjeta({ r, productos, children }: { r: Receta; productos: Prod
     <article className="receta">
       <details>
         <summary>
-          <span className={`portada g-${tienes.find((i) => i.enLista?.grupo !== 'extra')?.enLista?.grupo ?? 'verdura'}`} aria-hidden="true">
-            {dibujos.join(' ')}
-          </span>
+          <Portada r={r} grupo={tienes.find((i) => i.enLista?.grupo !== 'extra')?.enLista?.grupo ?? 'verdura'} dibujos={dibujos} />
           <strong className="display">{r.nombre}</strong>
           <span className="tenue">
             {r.minutos} min · {APARATO[r.aparato]}

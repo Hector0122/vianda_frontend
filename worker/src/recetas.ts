@@ -22,6 +22,8 @@ export interface Receta {
   /** Lo que habría que comprar. */
   faltan: Porcion[]
   pasos: string[]
+  /** Cómo se ve el platillo, en inglés, para generar la foto. Las recetas viejas no la traen. */
+  foto?: string
 }
 
 const texto = (v: unknown, max: number) => (typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : null)
@@ -46,7 +48,7 @@ export function leerReceta(v: unknown): Receta | null {
   if (!Array.isArray(r.pasos) || !r.pasos.length || r.pasos.length > 10) return null
   const pasos = r.pasos.map((p) => texto(p, 400))
   if (pasos.some((p) => !p)) return null
-  return { nombre, minutos: r.minutos!, aparato: r.aparato!, ingredientes, faltan, pasos: pasos as string[] }
+  return { nombre, minutos: r.minutos!, aparato: r.aparato!, ingredientes, faltan, pasos: pasos as string[], foto: texto(r.foto, 500) ?? undefined }
 }
 
 const NO_TENGO = /\b(estufa|sarten|olla|hornilla|comal|licuadora|vaporera)\b/
@@ -133,9 +135,11 @@ ${
 
 - En el microondas indica minutos, nunca °C; uno o dos huevos batidos tardan de 1 a 3 min en total, revolviendo a la mitad. Las cantidades no se contradicen: "medio sobre", no "1 sobre (media porción)".
 
+- "foto": en inglés, de 10 a 25 palabras, cómo se ve el platillo ya servido, para generar su foto. Di la forma del platillo y si va en plato o tazón, y nombra solo comida que sí lleva: "Bowl of instant ramen soup with scrambled egg and mixed vegetables".
+
 Seguridad: toda carne cruda se corta en tiras o cubos ANTES de hornearla, y se cocina SIEMPRE en el horno, nunca en el microondas, tampoco en sopas: primero se hornea y luego se agrega. El paso que la hornea la nombra y dice temperatura y minutos totales: "Hornea las tiras de pollo a 190 °C por 12-15 min, volteando a la mitad". Mínimo 180 °C y 12 min; pescado y camarón, 8 min. En el microondas el huevo siempre va batido, nunca con cascarón ni entero. Nada de metal ni aluminio en el microondas.
 
-Responde SOLO con JSON: {"recetas": [{"nombre": string, "minutos": entero, "aparato": "horno" | "microondas" | "ambos" | "ninguno", "ingredientes": [{"producto": string, "cantidad": string}], "faltan": [{"producto": string, "cantidad": string}], "pasos": [string]}]}`
+Responde SOLO con JSON: {"recetas": [{"nombre": string, "minutos": entero, "aparato": "horno" | "microondas" | "ambos" | "ninguno", "ingredientes": [{"producto": string, "cantidad": string}], "faltan": [{"producto": string, "cantidad": string}], "pasos": [string], "foto": string}]}`
 
 const objeto = (properties: Record<string, object>) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties })
 const lista = (producto: object) => ({ type: 'array', items: objeto({ producto, cantidad: { type: 'string' } }) })
@@ -151,6 +155,7 @@ const esquema = (nombres: string[]) =>
         ingredientes: lista(nombres.length ? { type: 'string', enum: nombres } : { type: 'string' }),
         faltan: lista({ type: 'string' }),
         pasos: { type: 'array', items: { type: 'string' } },
+        foto: { type: 'string' },
       }),
     },
   })
