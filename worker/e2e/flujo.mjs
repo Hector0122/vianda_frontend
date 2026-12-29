@@ -2,7 +2,7 @@
 // Solo Groq es falso. Uso: pnpm e2e  (CHROME=/ruta si no es google-chrome; FOTOS=dir guarda capturas)
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,6 +12,8 @@ const URL_APP = `http://localhost:${PUERTO}`
 const LLAVE = 'llave-e2e'
 const tmp = mkdtempSync(join(tmpdir(), 'vianda-e2e-'))
 const procesos = []
+const DIST = new URL('../../web/dist/', import.meta.url)
+const compilado = ['index.html', 'sw.js'].map((f) => [new URL(f, DIST), readFileSync(new URL(f, DIST), 'utf8')])
 const lanzar = (cmd, args) => {
   const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true })
   p.salida = ''
@@ -196,7 +198,26 @@ try {
   await hasta('receta borrada', async () => !(await api('/todo')).recetas.length)
   await ver('Las recetas que guardes')
   console.log('✓ recetas con lo que hay, ir de compras, mandar lo que falta, guardar y borrar')
+
+  await tocar('a', 'Despensa')
+  await escribir('input[aria-label=Producto]', 'Borrador')
+  await js(`window.vieja = true; navigator.serviceWorker.addEventListener('controllerchange', () => (window.llego = true))`)
+  const [[index, html], [sw, codigo]] = compilado
+  writeFileSync(index, html.replace('<title>Vianda', '<title>Vianda nueva'))
+  writeFileSync(sw, codigo.replace(/(url:"index\.html",revision:")\w+/, '$1nueva'))
+  // Al volver a la ventana la busca; se repite porque wrangler tarda en ver los archivos.
+  const volver = () => js(`window.dispatchEvent(new Event('focus'))`)
+  await hasta('versión nueva instalada', async () => (await volver(), js('window.llego')))
+  await volver()
+  await new Promise((r) => setTimeout(r, 1000))
+  assert.deepEqual(await js(`[window.vieja, document.querySelector('input[aria-label=Producto]').value]`), [true, 'Borrador'])
+  await tocar('a', 'Cocinar')
+  await volver()
+  await hasta('recarga sola', () => js(`!window.vieja && document.title === 'Vianda nueva'`))
+  await ver('Te falta: Aguacate, Tostadas')
+  console.log('✓ se actualiza sola al volver, sin borrar lo que se escribe ni las ideas')
 } finally {
+  for (const [archivo, original] of compilado) writeFileSync(archivo, original)
   groq.close()
   for (const p of procesos) try { process.kill(-p.pid) } catch { /* ya cerró */ }
   await new Promise((r) => setTimeout(r, 500))
