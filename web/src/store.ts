@@ -4,9 +4,10 @@
 import { useSyncExternalStore } from 'react'
 import * as api from './api'
 import { ApiError, NetworkError } from './api'
+import { leerLlave } from './llave'
 import type { Cambio, Perfil, Receta, Todo } from './types'
 
-const DATOS = 'vianda.datos'
+const DATOS = 'vianda.datos.2' // cambia cuando cambia la forma de Todo
 const PENDIENTES = 'vianda.pendientes'
 
 const leer = <T,>(clave: string, siNo: T): T => {
@@ -123,4 +124,12 @@ export async function borrarReceta(id: string) {
   setDatos((d) => ({ recetas: d.recetas.filter((r) => r.id !== id) }))
 }
 
-if (typeof window !== 'undefined') window.addEventListener('online', () => void refrescar().catch(() => {}))
+// Al volver a la app o a la señal, trae lo que se cambió en otro dispositivo.
+if (typeof window !== 'undefined') {
+  const alVolver = () => {
+    if (leerLlave() && document.visibilityState === 'visible') void refrescar().catch(() => {})
+  }
+  window.addEventListener('online', alVolver)
+  window.addEventListener('focus', alVolver)
+  document.addEventListener('visibilitychange', alVolver)
+}

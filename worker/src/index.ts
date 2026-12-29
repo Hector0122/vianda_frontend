@@ -4,7 +4,7 @@ import { isAuthorized } from './auth'
 import { HttpError, type Env } from './env'
 import { ACTIVIDADES, OBJETIVOS, porciones, type Perfil } from './porciones'
 import { agregarProducto, cambiarProducto, GRUPOS, listarProductos, normalizar, type Grupo } from './productos'
-import { cocinar, leerReceta } from './recetas'
+import { cocinar, leerReceta, MODOS, type Modo } from './recetas'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
@@ -55,7 +55,7 @@ async function route(req: Request, env: Env, path: string): Promise<Response> {
       perfilGuardado(env.DB),
       env.DB.prepare('SELECT id, datos FROM recetas ORDER BY creada_en DESC').all<{ id: string; datos: string }>(),
     ])
-    return json({ productos, perfil, porciones: porciones(perfil), recetas: recetas.results.map((r) => ({ id: r.id, ...JSON.parse(r.datos) })) })
+    return json({ productos, perfil, porciones: porciones(perfil), recetas: recetas.results.map((r) => ({ id: r.id, ...leerReceta(JSON.parse(r.datos)) })) })
   }
 
   if (method === 'POST' && path === '/api/productos') {
@@ -85,9 +85,10 @@ async function route(req: Request, env: Env, path: string): Promise<Response> {
   }
 
   if (method === 'POST' && path === '/api/cocinar') {
-    const { antojo } = await readBody(req)
+    const { antojo, modo = 'casa' } = await readBody(req)
     if (antojo !== undefined && (typeof antojo !== 'string' || antojo.length > 100)) throw bad('antojo debe ser texto de hasta 100 caracteres')
-    return json({ recetas: await cocinar(env, await listarProductos(env.DB), porciones(await perfilGuardado(env.DB)), antojo?.trim() || null) })
+    if (!MODOS.includes(modo as Modo)) throw bad(`modo debe ser uno de: ${MODOS.join(', ')}`)
+    return json({ recetas: await cocinar(env, modo as Modo, await listarProductos(env.DB), porciones(await perfilGuardado(env.DB)), antojo?.trim() || null) })
   }
 
   if (method === 'POST' && path === '/api/recetas') {

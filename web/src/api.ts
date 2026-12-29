@@ -1,6 +1,6 @@
 // Llamadas al Worker (mismo origen, /api). Solo la llave personal.
 import { guardarLlave, leerLlave } from './llave'
-import type { Cambio, Perfil, Porciones, Producto, Receta, RecetaGuardada, Todo } from './types'
+import type { Cambio, Modo, Perfil, Porciones, Producto, Receta, RecetaGuardada, Todo } from './types'
 
 /** No llegó al servidor (sin señal): tiene sentido reintentar después. */
 export class NetworkError extends Error {}
@@ -37,6 +37,6 @@ export const agregarProducto = (nombre: string) => request<Producto>('POST', '/p
 export const cambiarProducto = (id: string, cambio: Cambio) => request('PATCH', `/productos/${id}`, cambio)
 export const borrarProducto = (id: string) => request('DELETE', `/productos/${id}`)
 export const guardarPerfil = (perfil: Perfil) => request<{ perfil: Perfil; porciones: Porciones }>('PUT', '/perfil', perfil)
-export const cocinar = (antojo: string) => request<{ recetas: Receta[] }>('POST', '/cocinar', { antojo })
+export const cocinar = (modo: Modo, antojo: string) => request<{ recetas: Receta[] }>('POST', '/cocinar', { modo, antojo })
 export const guardarReceta = (receta: Receta) => request<RecetaGuardada>('POST', '/recetas', receta)
 export const borrarReceta = (id: string) => request('DELETE', `/recetas/${id}`)

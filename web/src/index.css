@@ -1,10 +1,24 @@
 /* Estilos base de arcd_kit (github.com/Hector0122/arcd_kit), copiados del commit e714d07:
    src/tokens.css y src/fonts/ (fonts.css + .woff2). No se editan aquí: se vuelven a copiar del kit.
-   Modo en <html data-theme="dark"> (index.html); la marca Vianda aún no está en el kit y va aquí abajo. */
+   El modo sigue al celular; los colores de Vianda no están en el kit y van aquí abajo. */
 @import './tokens.css';
 @import './fonts/fonts.css';
 
-[data-app='vianda'] { --primary: var(--hue-orange); --accent: var(--hue-amber); --onPrimary: var(--neutral-950); }
+/* Más específico que los modos del kit, para que gane en los dos. */
+:root[data-app='vianda'] {
+  --background: #f1f5ea; --surface: #fff; --surfaceAlt: #fff; --border: #c9d5bd; --borderLight: #dbe4d0;
+  --text: #1d2a1b; --textSecondary: #55634f; --textTertiary: #55634f;
+  --primary: #c93a17; --accent: #2f7a3b; --onPrimary: #fff; --danger: #b3261e;
+  --t-proteina: #fde0d6; --t-verdura: #d6efcd; --t-energia: #fdeab8; --t-extra: #dcebf5; --t-ocasional: #eadff7; --t-hogar: #e4e8e0;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-app='vianda'] {
+    --background: #121a12; --surface: #1c271b; --surfaceAlt: #1c271b; --border: #41533e; --borderLight: #2d3b2b;
+    --text: #f0f5ea; --textSecondary: #a5b59e; --textTertiary: #a5b59e;
+    --primary: #ff7a4d; --accent: #7fd08a; --onPrimary: #121a12; --danger: #ff8a80;
+    --t-proteina: #4a2a20; --t-verdura: #24452a; --t-energia: #4a3c17; --t-extra: #22394a; --t-ocasional: #3b2c50; --t-hogar: #2d352b;
+  }
+}
 :root {
   --alto-tabs: calc(64px + env(safe-area-inset-bottom));
   font-family: var(--font-body);
@@ -66,32 +80,69 @@ select.entrada { padding-right: 28px; }
 @keyframes girar { to { transform: rotate(360deg); } }
 .tarjeta { padding: var(--space-md); border: 1px solid var(--borderLight); border-radius: var(--radius-md); background: var(--surface); }
 
-/* --- Despensa --- */
+/* --- Compartido --- */
+.dibujo { flex: none; font-size: 1.5rem; line-height: 1.2; }
+.tab .dibujo { font-size: 1.35rem; filter: grayscale(1); opacity: .65; }
+.tab[aria-current='page'] { color: var(--text); }
+.tab[aria-current='page'] .dibujo { filter: none; opacity: 1; }
+.g-proteina { background: var(--t-proteina); } .g-verdura { background: var(--t-verdura); } .g-energia { background: var(--t-energia); }
+.g-extra { background: var(--t-extra); } .g-ocasional { background: var(--t-ocasional); } .g-hogar { background: var(--t-hogar); }
+.segmento { display: flex; padding: var(--space-xxs); border-radius: var(--radius-md); background: var(--surface); }
+.segmento button { flex: 1; min-height: 44px; border: 0; border-radius: var(--radius-sm); background: none; font-weight: 600; cursor: pointer; }
+.segmento button[aria-pressed='true'] { background: var(--text); color: var(--background); }
 .buscador { display: flex; gap: var(--space-xs); }
 .buscador .boton { flex: none; }
-.producto select { width: 150px; min-height: 36px; padding: 0 var(--space-xs); font-size: .85rem; }
-.grupo { display: flex; flex-direction: column; gap: var(--space-xxs); }
-.grupo h2 { font-size: 1.1rem; }
-.grupo h3 { margin: var(--space-xs) 0 0; color: var(--c); font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.chip { min-height: 40px; padding: 0 var(--space-sm); border: 0; border-radius: var(--radius-pill); background: var(--t-verdura); font-size: .9rem; font-weight: 600; cursor: pointer; }
+.chip:disabled { opacity: .5; }
+summary { cursor: pointer; }
+
+/* --- Despensa --- */
+.sugerencia { display: flex; flex-direction: column; gap: var(--space-xs); }
+.grupo { display: flex; flex-direction: column; gap: var(--space-xs); }
+.grupo h2 { font-size: 1.05rem; }
+.losas { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: var(--space-xs); }
+.losa { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: var(--space-sm) var(--space-xxs); border: 0; border-radius: var(--radius-lg); font-size: .85rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; cursor: pointer; transition: transform var(--dur-fast) var(--ease-standard); }
+.losa:active { transform: scale(.94); }
+.losa .dibujo { font-size: 2.1rem; }
 .lista { list-style: none; margin: 0; padding: 0; }
-.producto { display: flex; align-items: center; gap: var(--space-xs); border-bottom: 1px solid var(--borderLight); }
-.producto label { flex: 1; display: flex; align-items: center; gap: var(--space-sm); min-height: 48px; min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
-.producto input { flex: none; width: 22px; height: 22px; accent-color: var(--primary); }
-.g-proteina { --c: var(--hue-red); } .g-verdura { --c: var(--hue-green); } .g-energia { --c: var(--hue-amber); }
-.g-extra { --c: var(--hue-azure); } .g-ocasional { --c: var(--hue-purple); } .g-hogar { --c: var(--textTertiary); }
+.producto { display: flex; align-items: center; gap: var(--space-xs); min-height: 52px; border-bottom: 1px solid var(--borderLight); }
+.producto label { flex: 1; display: flex; align-items: center; gap: var(--space-sm); min-height: 52px; min-width: 0; cursor: pointer; }
+.producto .nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.producto input { flex: none; width: 24px; height: 24px; accent-color: var(--primary); }
+.producto select { width: 132px; min-height: 40px; padding: 0 var(--space-xs); font-size: .85rem; }
+.producto .boton { flex: none; min-height: 44px; }
 
 /* --- Recetas --- */
-.receta summary { min-height: 44px; cursor: pointer; }
-.receta summary strong { font-size: 1.1rem; }
-.receta summary span { display: block; }
-.receta ul, .receta ol { margin: var(--space-sm) 0; padding-left: var(--space-xl); }
+.recetas { display: grid; gap: var(--space-md); align-items: start; }
+@media (min-width: 700px) { .recetas { grid-template-columns: 1fr 1fr; } }
+.receta { border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.receta summary { display: flex; flex-direction: column; gap: var(--space-xxs); padding-bottom: var(--space-xs); list-style: none; }
+.receta summary::-webkit-details-marker { display: none; }
+.receta summary > :not(.portada), .receta details > :not(summary) { margin-left: var(--space-md); margin-right: var(--space-md); }
+.portada { margin-bottom: var(--space-xs); padding: var(--space-md) 0 var(--space-sm); text-align: center; font-size: 2.8rem; line-height: 1.15; }
+.receta strong { font-size: 1.2rem; line-height: 1.15; }
+.faltan { color: var(--primary); font-weight: 600; }
+.abrir { color: var(--accent); font-weight: 700; padding: var(--space-xs) 0; }
+.abrir::after { content: 'Ver receta'; }
+details[open] .abrir::after { content: 'Cerrar receta'; }
+.receta h3 { font-size: 1rem; margin-top: 0; margin-bottom: 0; }
+.receta ul, .receta ol { margin-top: var(--space-xxs); margin-bottom: var(--space-sm); padding-left: var(--space-lg); }
 .receta li { margin-bottom: var(--space-xxs); }
-.receta .acciones { flex-wrap: wrap; }
+.receta .acciones { flex-wrap: wrap; align-items: center; padding: 0 var(--space-md) var(--space-md); }
+.receta .boton { min-height: 44px; }
 
-/* --- Perfil --- */
-.formulario { display: flex; flex-direction: column; gap: var(--space-md); }
+/* --- Mi plato --- */
+.plato { position: relative; align-self: center; width: 230px; height: 230px; border: 10px solid var(--surface); border-radius: 50%; background: conic-gradient(var(--t-proteina) 0 25%, var(--t-energia) 25% 50%, var(--t-verdura) 50%); font-size: 2.8rem; line-height: 1; }
+.plato span { position: absolute; transform: translate(-50%, -50%); left: 71%; top: 29%; }
+.plato span:first-child { left: 26%; top: 50%; }
+.plato span:last-child { top: 71%; }
+.porciones { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-xs); }
+.porciones li { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-md); }
+.porciones li > span { font-size: 1.7rem; line-height: 1.2; }
+.porciones strong { display: block; }
+.formulario { display: flex; flex-direction: column; gap: var(--space-md); margin-top: var(--space-md); }
 .campo { display: flex; flex-direction: column; gap: var(--space-xxs); }
-.porciones { margin: var(--space-xs) 0 0; padding-left: var(--space-lg); }
 
 /* --- Llave --- */
 .llave { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: var(--space-md); }

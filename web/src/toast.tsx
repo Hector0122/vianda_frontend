@@ -11,7 +11,8 @@ let siguiente = 0
 export const Toast = {
   show({ type = 'success', text1 }: { type?: Item['type']; text1: string }) {
     const item = { id: siguiente++, type, text1 }
-    items = [...items, item]
+    // Solo el último, para no tapar la pantalla al tocar varias cosas; los errores sí se quedan.
+    items = [...items.filter((i) => i.type === 'error'), item]
     avisar()
     setTimeout(() => {
       items = items.filter((i) => i !== item)

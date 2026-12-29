@@ -23,8 +23,8 @@ const PISTAS: [Grupo, RegExp][] = [
   ['hogar', /\b(jabon|shampoo|champu|detergente|cloro|suavizante|papel|servilletas?|desodorante|pasta dental|cepillo|fabuloso|bolsas?|esponjas?|rastrillos?)\b/],
   ['ocasional', /\b(maruchan|sopa instantanea|jamon|salchichas?|chorizo|tocino|refresco|coca|galletas?|papitas|sabritas|totopos|mermelada|chocolates?|helado|dulces?|nuggets|pizza|cerveza|sobrecitos?|jugo|pan dulce)\b/],
   ['extra', /\b(salsa|crema|mayonesa|mostaza|catsup|aceite|sal|pimienta|especias|consome|vinagre|cafe|te|agua|leche|queso (oaxaca|manchego|amarillo|quesadillas)|mantequilla|miel|azucar)\b/],
-  ['proteina', /\b(huevos?|pollo|pechugas?|atun|sardinas?|frijol(es)?|lentejas?|garbanzos?|carne|bistec|res|cerdo|pescado|salmon|camaron(es)?|pavo|queso panela|requeson|yogur|yogurt|tofu|soya)\b/],
-  ['verdura', /\b(lechuga|jitomates?|tomates?|cebollas?|zanahorias?|calabacitas?|brocoli|espinacas?|nopal(es)?|pepinos?|chiles?|pimientos?|champinon(es)?|coliflor|repollo|col|ejotes?|chayotes?|verduras?|ensalada|aguacates?|limon(es)?|manzanas?|platanos?|naranjas?|mandarinas?|papayas?|fresas?|uvas?|pinas?|mangos?|sandia|melon|peras?|guayabas?|frutas?)\b/],
+  ['proteina', /\b(huevos?|pollo|pechugas?|atun|sardinas?|frijol(es)?|lentejas?|garbanzos?|carne|bistec|res|cerdo|pescado|salmon|camaron(es)?|tilapia|filetes?|milanesas?|molida|chuletas?|arrachera|pavo|queso fresco|queso panela|requeson|yogur|yogurt|tofu|soya)\b/],
+  ['verdura', /\b(lechuga|jitomates?|tomates?|cebollas?|zanahorias?|calabacitas?|brocoli|espinacas?|nopal(es)?|pepinos?|chiles?|pimientos?|champinon(es)?|coliflor|repollo|col|ejotes?|chayotes?|verduras?|ensalada|aguacates?|limon(es)?|manzanas?|platanos?|naranjas?|mandarinas?|papayas?|fresas?|uvas?|pinas?|mangos?|sandia|melon|peras?|guayabas?|duraznos?|kiwis?|moras|arandanos|jicamas?|betabel(es)?|apio|chicharos?|acelgas?|frutas?)\b/],
   ['energia', /\b(arroz|tortillas?|pan|bolillos?|pasta|espagueti|papas?|camotes?|avena|elotes?|tostadas?|cereal|quinoa)\b/],
 ]
 

@@ -26,9 +26,11 @@ export interface Receta {
   minutos: number
   aparato: 'horno' | 'microondas' | 'ambos' | 'ninguno'
   ingredientes: { producto: string; cantidad: string }[]
-  comprar: string | null
+  faltan: { producto: string; cantidad: string }[]
   pasos: string[]
 }
+/** 'casa': solo con lo que hay. 'compras': pueden faltar cosas. */
+export type Modo = 'casa' | 'compras'
 export type RecetaGuardada = Receta & { id: string }
 
 export interface Todo {

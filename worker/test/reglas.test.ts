@@ -9,9 +9,10 @@ const despensa = [
   P('Crema', 'extra', false), P('Salsa verde', 'extra', false),
 ]
 const receta = (productos: string[], extra: Partial<Receta> = {}): Receta => ({
-  nombre: 'Plato', minutos: 15, aparato: 'horno', comprar: null, pasos: ['Hornea a 180 °C por 5 min.'],
+  nombre: 'Plato', minutos: 15, aparato: 'horno', faltan: [], pasos: ['Hornea a 180 °C por 5 min.'],
   ingredientes: productos.map((producto) => ({ producto, cantidad: '1' })), ...extra,
 })
+const faltan = (...productos: string[]) => productos.map((producto) => ({ producto, cantidad: '1' }))
 const motivo = (productos: string[], extra?: Partial<Receta>) => motivoRechazo(receta(productos, extra), despensa)
 
 describe('reglas de una receta', () => {
@@ -26,14 +27,14 @@ describe('reglas de una receta', () => {
     [['Bolillo', 'Lechuga'], {}, /sin proteína/],
     [['Huevo', 'Bolillo'], {}, /sin verdura/],
     [['Huevo', 'Lechuga', 'Jamón', 'Maruchan'], {}, /de vez en cuando/],
-    [['Huevo', 'Lechuga'], { comprar: 'Bolillo' }, /ya hay/],
+    [['Huevo', 'Lechuga'], { faltan: faltan('Bolillo') }, /ya hay/],
     [['Huevo', 'Lechuga'], { pasos: ['Fríe en un sartén.'] }, /aparato/],
     [['Huevo', 'Lechuga'], { pasos: ['Sirve con crema y listo.'] }, /menciona algo que no hay: Crema/],
   ] as [string[], Partial<Receta>, RegExp][])('rechaza %j %j', (productos, extra, esperado) => {
     expect(motivo(productos, extra)).toMatch(esperado)
   })
   it('lo que pide comprar cuenta como verdura; "cebolla" no se confunde con "olla"', () => {
-    expect(motivo(['Huevo', 'Bolillo'], { comprar: 'Cebolla', pasos: ['Pica la cebolla.'] })).toBeNull()
+    expect(motivo(['Huevo', 'Bolillo'], { faltan: faltan('Cebolla'), pasos: ['Pica la cebolla.'] })).toBeNull()
   })
   it('la receta real de Groq con pollo crudo al microondas se rechaza', () => {
     const pasos = [
@@ -62,13 +63,24 @@ describe('reglas de una receta', () => {
   })
   it('también cuida la carne que manda comprar; lo ya cocido no necesita horno', () => {
     const micro = { pasos: ['Calienta en el microondas 3 min.'] }
-    expect(motivo(['Huevo', 'Lechuga'], { comprar: 'Camarones', ...micro })).toMatch(/mal cocida/)
-    expect(motivo(['Huevo', 'Lechuga'], { comprar: 'Camarones', pasos: ['Hornea los camarones a 190 °C por 8 min.'] })).toBeNull()
-    expect(motivo(['Huevo', 'Lechuga'], { comprar: 'Pollo rostizado', ...micro })).toBeNull()
+    expect(motivo(['Huevo', 'Lechuga'], { faltan: faltan('Camarones'), ...micro })).toMatch(/mal cocida/)
+    expect(motivo(['Huevo', 'Lechuga'], { faltan: faltan('Camarones'), pasos: ['Hornea los camarones a 190 °C por 8 min.'] })).toBeNull()
+    expect(motivo(['Huevo', 'Lechuga'], { faltan: faltan('Pollo rostizado'), ...micro })).toBeNull()
+  })
+  it('con varias compras, cada una cuenta para las reglas', () => {
+    expect(motivo(['Bolillo'], { faltan: faltan('Queso panela', 'Jitomate') })).toBeNull()
+    expect(motivo(['Huevo', 'Lechuga', 'Jamón'], { faltan: faltan('Chorizo') })).toMatch(/de vez en cuando/)
+    expect(motivo(['Huevo', 'Lechuga'], { faltan: faltan('Servilletas') })).toMatch(/no se come/)
+    expect(motivo(['Huevo', 'Lechuga'], { faltan: faltan('Crema ácida'), pasos: ['Agrega la crema.'] })).toBeNull()
+  })
+  it('una receta guardada con el formato viejo se sigue leyendo', () => {
+    const { faltan: _, ...vieja } = receta(['Huevo'])
+    expect(leerReceta({ ...vieja, comprar: null })).toEqual(receta(['Huevo']))
+    expect(leerReceta({ ...vieja, comprar: 'Limón' })?.faltan).toEqual([{ producto: 'Limón', cantidad: 'lo necesario' }])
   })
   it('descarta formas rotas', () => {
     expect(leerReceta(receta(['Huevo']))).toEqual(receta(['Huevo']))
-    for (const mala of [null, 'x', {}, receta([]), receta(['Huevo'], { minutos: 0 }), receta(['Huevo'], { aparato: 'estufa' as never }), receta(['Huevo'], { pasos: [''] })])
+    for (const mala of [null, 'x', {}, receta([]), receta(['Huevo'], { faltan: faltan('a', 'b', 'c', 'd', 'e', 'f') }), receta(['Huevo'], { minutos: 0 }), receta(['Huevo'], { aparato: 'estufa' as never }), receta(['Huevo'], { pasos: [''] })])
       expect(leerReceta(mala)).toBeNull()
   })
 })

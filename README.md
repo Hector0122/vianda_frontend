@@ -4,11 +4,15 @@ https://vianda.hectorparamo.workers.dev
 
 Qué cocinar con lo que hay en casa, usando solo horno freidora y microondas. PWA personal.
 
-- **Despensa**: lo marcado está en casa; lo desmarcado es la lista del mandado. Marcar funciona sin señal.
-- **¿Qué cocino?**: Groq propone y el Worker descarta lo que rompe las reglas (`worker/src/recetas.ts`): solo lo que hay,
-  siempre proteína y verdura, máximo una cosa "de vez en cuando".
-- **Perfil**: peso, altura, edad, actividad y objetivo → porciones en palmas y puños (`worker/src/porciones.ts`).
+- **Despensa**: "En casa" (toca lo que se acabó) y "Por comprar" (el mandado). Marcar funciona sin señal. El grupo de cada
+  producto se propone solo (`worker/src/productos.ts`).
+- **Cocinar**: "Con lo que tengo" (sin comprar nada) o "Ir de compras" (pueden faltar hasta 5 cosas). Groq propone y el
+  Worker descarta lo que rompe las reglas (`worker/src/recetas.ts`): proteína y verdura siempre, máximo una cosa "de vez en
+  cuando", y carne cruda solo al horno y con tiempo suficiente.
+- **Mi plato**: peso, altura, edad, actividad y objetivo → porciones en palmas y puños (`worker/src/porciones.ts`).
   A Groq solo van las porciones.
+
+Claro u oscuro según el celular.
 
 Misma base que gamevault: `web/` (React + Vite) y `worker/` (Cloudflare Worker + D1, sirve también la PWA).
 Todo `/api/*` exige la llave personal `SYNC_TOKEN`.
