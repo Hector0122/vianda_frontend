@@ -124,7 +124,7 @@ Reglas:
 ${
   modo === 'casa'
     ? '- "faltan": siempre []. La persona no va a salir a comprar: no menciones nada que no esté en "hay".'
-    : '- "faltan": de 1 a 5 cosas que NO están en "hay" y habría que comprar, con nombre corto y sin cantidad en "producto" ("Aguacate"). Cosas frescas, baratas y fáciles de hallar en un súper de México. La persona quiere salir de lo mismo: propón platillos antojables y variados, aprovechando lo que ya hay cuando quede bien.\n- Todo lo que usen los pasos debe estar en "ingredientes" o en "faltan".'
+    : '- "faltan": de 1 a 5 cosas que NO están en "hay" y habría que comprar; NUNCA vacío, aunque alcance con lo que hay: agrega algo fresco que la mejore. Lo que no esté en "hay" va aquí, no en "ingredientes". Van con nombre corto y sin cantidad en "producto" ("Aguacate"). Cosas frescas, baratas y fáciles de hallar en un súper de México. La persona quiere salir de lo mismo: propón platillos antojables y variados, aprovechando lo que ya hay cuando quede bien.\n- Todo lo que usen los pasos debe estar en "ingredientes" o en "faltan".'
 }
 - Cada receta lleva al menos una proteína y al menos una verdura. La fruta cuenta como verdura solo en desayunos o colaciones.
 - Máximo un producto del grupo "ocasional" por receta, y mejor ninguno.
@@ -141,28 +141,28 @@ ${
 
 Seguridad: toda carne cruda se corta en tiras o cubos ANTES de hornearla, y se cocina SIEMPRE en el horno, nunca en el microondas, tampoco en sopas: primero se hornea y luego se agrega. El paso que la hornea la nombra y dice temperatura y minutos totales: "Hornea las tiras de pollo a 190 °C por 12-15 min, volteando a la mitad", nunca solo "Hornea las tiras" ni "Hornea 12 min". Mínimo 180 °C y 12 min; pescado y camarón, 8 min. En el microondas el huevo siempre va batido, nunca con cascarón ni entero. Nada de metal ni aluminio en el microondas.
 
-Responde SOLO con JSON: {"recetas": [{"nombre": string, "minutos": entero, "aparato": "horno" | "microondas" | "ambos" | "ninguno", "ingredientes": [{"producto": string, "cantidad": string}], "faltan": [{"producto": string, "cantidad": string}], "pasos": [string], "foto": string}]}`
+Responde SOLO con JSON: {"recetas": [{"nombre": string, "minutos": entero, "aparato": "horno" | "microondas" | "ambos" | "ninguno", "faltan": [{"producto": string, "cantidad": string}], "ingredientes": [{"producto": string, "cantidad": string}], "pasos": [string], "foto": string}]}`
 
 const objeto = (properties: Record<string, object>) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties })
-const lista = (producto: object) => ({ type: 'array', items: objeto({ producto, cantidad: { type: 'string' } }) })
-const esquema = (nombres: string[]) =>
-  objeto({
-    recetas: {
-      type: 'array',
-      items: objeto({
-        nombre: { type: 'string' },
-        minutos: { type: 'integer' },
-        aparato: { type: 'string', enum: APARATOS },
-        // Un enum vacío no es un esquema válido.
-        ingredientes: lista(nombres.length ? { type: 'string', enum: nombres } : { type: 'string' }),
-        faltan: lista({ type: 'string' }),
-        pasos: { type: 'array', items: { type: 'string' } },
-        foto: { type: 'string' },
-      }),
-    },
-  })
+const lista = { type: 'array', items: objeto({ producto: { type: 'string' }, cantidad: { type: 'string' } }) }
+// Sin enum de productos: Groq rechaza la respuesta entera si uno no coincide. `acomodar` y las reglas lo revisan receta por receta.
+// "faltan" va antes para que la IA piense primero en qué comprar.
+const esquema = objeto({
+  recetas: {
+    type: 'array',
+    items: objeto({
+      nombre: { type: 'string' },
+      minutos: { type: 'integer' },
+      aparato: { type: 'string', enum: APARATOS },
+      faltan: lista,
+      ingredientes: lista,
+      pasos: { type: 'array', items: { type: 'string' } },
+      foto: { type: 'string' },
+    }),
+  },
+})
 
-async function pedirAGroq(env: Env, modo: Modo, entrada: object, nombres: string[]): Promise<unknown[]> {
+async function pedirAGroq(env: Env, modo: Modo, entrada: object): Promise<unknown[]> {
   const res = await fetch(env.GROQ_URL ?? 'https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.GROQ_API_KEY}`, 'content-type': 'application/json' },
@@ -172,7 +172,7 @@ async function pedirAGroq(env: Env, modo: Modo, entrada: object, nombres: string
       // El razonamiento cuenta contra este tope, y Groq lo cuenta completo contra el límite por minuto.
       max_completion_tokens: 4000,
       reasoning_effort: 'low',
-      response_format: { type: 'json_schema', json_schema: { name: 'recetas', strict: true, schema: esquema(nombres) } },
+      response_format: { type: 'json_schema', json_schema: { name: 'recetas', strict: true, schema: esquema } },
       messages: [
         { role: 'system', content: sistema(modo) },
         { role: 'user', content: JSON.stringify(entrada) },
@@ -187,16 +187,14 @@ async function pedirAGroq(env: Env, modo: Modo, entrada: object, nombres: string
   return Array.isArray(recetas) ? recetas : []
 }
 
-/** La IA a veces pone en "faltan" algo que ya hay: se pasa a su lugar en vez de perder la receta. */
+/** La IA a veces confunde lo que hay con lo que falta: cada cosa se pasa a su lugar en vez de perder la receta. */
 function acomodar(r: Receta, hay: Producto[]): Receta {
   const enCasa = new Map(hay.map((p) => [normalizar(p.nombre), p.nombre]))
-  const usados = new Set(r.ingredientes.map((i) => normalizar(i.producto)))
-  const nombre = (f: Porcion) => enCasa.get(normalizar(f.producto))
-  const yaHay = r.faltan.filter((f) => nombre(f) && !usados.has(normalizar(f.producto)))
+  const todo = [...new Map([...r.ingredientes, ...r.faltan].map((i) => [normalizar(i.producto), i]))]
   return {
     ...r,
-    ingredientes: [...r.ingredientes, ...yaHay.map((f) => ({ ...f, producto: nombre(f)! }))],
-    faltan: r.faltan.filter((f) => !nombre(f)),
+    ingredientes: todo.filter(([clave]) => enCasa.has(clave)).map(([clave, i]) => ({ ...i, producto: enCasa.get(clave)! })),
+    faltan: todo.filter(([clave]) => !enCasa.has(clave)).map(([, i]) => i),
   }
 }
 
@@ -210,7 +208,7 @@ function primeroElAntojo(recetas: Receta[], antojo: string | null): Receta[] {
   return recetas.toSorted((a, b) => lleva(b) - lleva(a))
 }
 
-/** Hasta 3 recetas que cumplen las reglas. "casa": sin comprar nada. "compras": faltan de 1 a 5 cosas. */
+/** Hasta 3 recetas que cumplen las reglas. "casa": sin comprar nada. "compras": pueden faltar hasta 5 cosas. */
 export async function cocinar(env: Env, modo: Modo, productos: Producto[], porcion: Porciones, antojo: string | null): Promise<Receta[]> {
   if (!env.GROQ_API_KEY) throw new HttpError(503, 'Falta configurar GROQ_API_KEY en el Worker')
   const hay = productos.filter((p) => p.hay && p.grupo !== 'hogar')
@@ -227,7 +225,7 @@ export async function cocinar(env: Env, modo: Modo, productos: Producto[], porci
   for (let intento = 0; intento < 2; intento++) {
     let crudas: unknown[]
     try {
-      crudas = await pedirAGroq(env, modo, entrada, hay.map((p) => p.nombre))
+      crudas = await pedirAGroq(env, modo, entrada)
     } catch (e) {
       if (e instanceof HttpError) throw e
       console.error('groq: falló', String(e))
@@ -236,18 +234,14 @@ export async function cocinar(env: Env, modo: Modo, productos: Producto[], porci
     const buenas: Receta[] = []
     for (const cruda of crudas) {
       const leida = leerReceta(cruda)
-      const r = leida && acomodar(leida, hay)
-      const motivo = !r
-        ? 'forma inválida'
-        : modo === 'casa' && r.faltan.length
-          ? 'pide comprar'
-          : modo === 'compras' && !r.faltan.length
-            ? 'no pide comprar nada'
-            : motivoRechazo(r, productos)
+      const r = leida && leerReceta(acomodar(leida, hay)) // otra vez: al mover pueden pasarse del tope
+      const motivo = !r ? 'forma inválida' : modo === 'casa' && r.faltan.length ? 'pide comprar' : motivoRechazo(r, productos)
       if (motivo) console.warn('receta descartada:', motivo)
       else buenas.push(r!)
     }
-    if (buenas.length) return primeroElAntojo(buenas, antojo).slice(0, 3)
+    // En "compras" se prefieren las que piden algo; si ninguna pide, mejor esas que un error.
+    const conCompra = buenas.filter((r) => r.faltan.length)
+    if (buenas.length) return primeroElAntojo(conCompra.length ? conCompra : buenas, antojo).slice(0, 3)
   }
   throw new HttpError(502, 'No salió ninguna receta buena. Intenta de nuevo.')
 }
