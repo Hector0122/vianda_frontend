@@ -96,6 +96,13 @@ describe('cocinar', () => {
     expect(JSON.parse(String(spy.mock.calls[0][1]!.body)).messages[0].content).toContain('de 1 a 5 cosas')
   })
 
+  it('ir de compras: lo que se antojó va primero, y todas piden comprar algo', async () => {
+    const pescado = { ...receta('Tacos de pescado', ['Lechuga'], 'Filete de pescado'), pasos: ['Hornea el filete de pescado a 190 °C por 10 min.'] }
+    mockGroq({ recetas: [buena('Nada que comprar'), ...['A', 'B', 'C'].map((n) => receta(n, ['Huevo'], 'Jitomate')), pescado] })
+    const r = await createHarness().call('POST', '/cocinar', { modo: 'compras', antojo: 'filete de pescado' })
+    expect(r.body.recetas.map((x: any) => x.nombre)).toEqual(['Tacos de pescado', 'A', 'B'])
+  })
+
   it('ir de compras funciona con la despensa vacía; un modo raro es 400', async () => {
     const h = createHarness()
     h.sqlite.exec('UPDATE productos SET hay = 0')

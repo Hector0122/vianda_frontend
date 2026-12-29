@@ -129,7 +129,9 @@ ${
 - Cada receta lleva al menos una proteína y al menos una verdura. La fruta cuenta como verdura solo en desayunos o colaciones.
 - Máximo un producto del grupo "ocasional" por receta, y mejor ninguno.
 - Usa las porciones indicadas. Escribe las cantidades en medidas de casa (piezas, tazas, cucharadas, palmas, puños), sin calorías ni gramos.
-- Si hay "antojo", al menos 4 de las 5 recetas lo cumplen de verdad (si pide dulce, son dulces; si pide un producto que hay, lo llevan). Dale una versión más completa: por ejemplo, a una sopa instantánea agrégale huevo y verdura y usa medio sobre. No regañes.
+- Si hay "antojo", las 5 recetas lo cumplen de verdad: si pide dulce, son dulces; si pide un producto, las 5 lo llevan como protagonista, preparado de 5 formas distintas. ${
+  modo === 'casa' ? 'Si ese producto no está en "hay", usa lo más parecido que sí haya.' : 'Si ese producto no está en "hay", va en "faltan" de las 5, y no lo cambies por otra proteína que ya haya.'
+} Dale una versión más completa: por ejemplo, a una sopa instantánea agrégale huevo y verdura y usa medio sobre. No regañes.
 - Que las combinaciones sepan bien y sean comida normal. No fuerces ingredientes raros.
 - Máximo 30 minutos. De 3 a 6 pasos cortos, de "tú", con temperatura en °C y minutos.
 
@@ -137,7 +139,7 @@ ${
 
 - "foto": en inglés, de 10 a 25 palabras, cómo se ve el platillo ya servido, para generar su foto. Di la forma del platillo y si va en plato o tazón, y nombra solo comida que sí lleva: "Bowl of instant ramen soup with scrambled egg and mixed vegetables".
 
-Seguridad: toda carne cruda se corta en tiras o cubos ANTES de hornearla, y se cocina SIEMPRE en el horno, nunca en el microondas, tampoco en sopas: primero se hornea y luego se agrega. El paso que la hornea la nombra y dice temperatura y minutos totales: "Hornea las tiras de pollo a 190 °C por 12-15 min, volteando a la mitad". Mínimo 180 °C y 12 min; pescado y camarón, 8 min. En el microondas el huevo siempre va batido, nunca con cascarón ni entero. Nada de metal ni aluminio en el microondas.
+Seguridad: toda carne cruda se corta en tiras o cubos ANTES de hornearla, y se cocina SIEMPRE en el horno, nunca en el microondas, tampoco en sopas: primero se hornea y luego se agrega. El paso que la hornea la nombra y dice temperatura y minutos totales: "Hornea las tiras de pollo a 190 °C por 12-15 min, volteando a la mitad", nunca solo "Hornea las tiras" ni "Hornea 12 min". Mínimo 180 °C y 12 min; pescado y camarón, 8 min. En el microondas el huevo siempre va batido, nunca con cascarón ni entero. Nada de metal ni aluminio en el microondas.
 
 Responde SOLO con JSON: {"recetas": [{"nombre": string, "minutos": entero, "aparato": "horno" | "microondas" | "ambos" | "ninguno", "ingredientes": [{"producto": string, "cantidad": string}], "faltan": [{"producto": string, "cantidad": string}], "pasos": [string], "foto": string}]}`
 
@@ -198,7 +200,17 @@ function acomodar(r: Receta, hay: Producto[]): Receta {
   }
 }
 
-/** Hasta 3 recetas que cumplen las reglas. "casa": sin comprar nada. "compras": pueden faltar hasta 5 cosas. */
+/** Primero las que llevan lo que se antojó: la IA a veces las deja al final y solo se muestran 3. */
+function primeroElAntojo(recetas: Receta[], antojo: string | null): Receta[] {
+  const palabras = normalizar(antojo ?? '').split(' ').filter((p) => p.length > 3)
+  const lleva = (r: Receta) => {
+    const suyo = normalizar([r.nombre, ...[...r.ingredientes, ...r.faltan].map((i) => i.producto)].join(' '))
+    return Number(palabras.some((p) => suyo.includes(p)))
+  }
+  return recetas.toSorted((a, b) => lleva(b) - lleva(a))
+}
+
+/** Hasta 3 recetas que cumplen las reglas. "casa": sin comprar nada. "compras": faltan de 1 a 5 cosas. */
 export async function cocinar(env: Env, modo: Modo, productos: Producto[], porcion: Porciones, antojo: string | null): Promise<Receta[]> {
   if (!env.GROQ_API_KEY) throw new HttpError(503, 'Falta configurar GROQ_API_KEY en el Worker')
   const hay = productos.filter((p) => p.hay && p.grupo !== 'hogar')
@@ -225,11 +237,17 @@ export async function cocinar(env: Env, modo: Modo, productos: Producto[], porci
     for (const cruda of crudas) {
       const leida = leerReceta(cruda)
       const r = leida && acomodar(leida, hay)
-      const motivo = !r ? 'forma inválida' : modo === 'casa' && r.faltan.length ? 'pide comprar' : motivoRechazo(r, productos)
+      const motivo = !r
+        ? 'forma inválida'
+        : modo === 'casa' && r.faltan.length
+          ? 'pide comprar'
+          : modo === 'compras' && !r.faltan.length
+            ? 'no pide comprar nada'
+            : motivoRechazo(r, productos)
       if (motivo) console.warn('receta descartada:', motivo)
       else buenas.push(r!)
     }
-    if (buenas.length) return buenas.slice(0, 3)
+    if (buenas.length) return primeroElAntojo(buenas, antojo).slice(0, 3)
   }
   throw new HttpError(502, 'No salió ninguna receta buena. Intenta de nuevo.')
 }
