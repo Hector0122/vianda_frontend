@@ -1,7 +1,5 @@
-import { mdiAccount, mdiFridgeOutline, mdiSilverwareForkKnife } from '@mdi/js'
 import { useEffect } from 'react'
 import { intentar, Spinner } from './components'
-import { Icon } from './Icon'
 import { useLlave } from './llave'
 import { enlace, useRuta, type Ruta } from './router'
 import { Cocinar } from './screens/Cocinar'
@@ -11,9 +9,9 @@ import { Perfil } from './screens/Perfil'
 import { refrescar, useEstado } from './store'
 
 const TABS: { ruta: Ruta; label: string; icon: string }[] = [
-  { ruta: '/', label: 'Despensa', icon: mdiFridgeOutline },
-  { ruta: '/cocinar', label: '¿Qué cocino?', icon: mdiSilverwareForkKnife },
-  { ruta: '/perfil', label: 'Perfil', icon: mdiAccount },
+  { ruta: '/', label: 'Despensa', icon: '🧺' },
+  { ruta: '/cocinar', label: 'Cocinar', icon: '🍳' },
+  { ruta: '/perfil', label: 'Mi plato', icon: '🍽️' },
 ]
 
 export function App() {
@@ -34,7 +32,9 @@ export function App() {
         </span>
         {TABS.map((t) => (
           <a key={t.ruta} {...enlace(t.ruta)} className="tab" aria-current={ruta === t.ruta ? 'page' : undefined}>
-            <Icon path={t.icon} />
+            <span className="dibujo" aria-hidden="true">
+              {t.icon}
+            </span>
             <span>{t.label}</span>
           </a>
         ))}

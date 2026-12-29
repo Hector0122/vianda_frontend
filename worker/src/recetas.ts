@@ -5,32 +5,48 @@ import type { Porciones } from './porciones'
 
 export const APARATOS = ['horno', 'microondas', 'ambos', 'ninguno'] as const
 
+export const MODOS = ['casa', 'compras'] as const
+export type Modo = (typeof MODOS)[number]
+
+interface Porcion {
+  producto: string
+  cantidad: string
+}
+
 export interface Receta {
   nombre: string
   minutos: number
   aparato: (typeof APARATOS)[number]
-  ingredientes: { producto: string; cantidad: string }[]
-  /** Lo único que habría que comprar, o null. */
-  comprar: string | null
+  /** Lo que ya hay en casa. */
+  ingredientes: Porcion[]
+  /** Lo que habría que comprar. */
+  faltan: Porcion[]
   pasos: string[]
 }
 
 const texto = (v: unknown, max: number) => (typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : null)
 
-/** Revisa la forma (viene de la IA o del cliente). null si no sirve. */
+function leerPorciones(v: unknown, max: number): Porcion[] | null {
+  if (!Array.isArray(v) || v.length > max) return null
+  const lista = v.map((i) => ({ producto: texto(i?.producto, 60), cantidad: texto(i?.cantidad, 80) }))
+  return lista.every((i) => i.producto && i.cantidad) ? (lista as Porcion[]) : null
+}
+
+/** Revisa la forma (viene de la IA, del cliente o de la base). null si no sirve. */
 export function leerReceta(v: unknown): Receta | null {
-  const r = v as Partial<Receta> | null
+  const r = v as (Partial<Receta> & { comprar?: unknown }) | null
   if (!r || typeof r !== 'object') return null
   const nombre = texto(r.nombre, 100)
-  const comprar = r.comprar === null || r.comprar === '' ? null : texto(r.comprar, 60)
-  if (!nombre || (r.comprar && !comprar) || !APARATOS.includes(r.aparato!)) return null
+  const ingredientes = leerPorciones(r.ingredientes, 15)
+  // Las recetas guardadas antes de "Ir de compras" traen `comprar`: un solo producto o null.
+  const viejo = texto(r.comprar, 60)
+  const faltan = leerPorciones(r.faltan ?? (viejo ? [{ producto: viejo, cantidad: 'lo necesario' }] : []), 5)
+  if (!nombre || !ingredientes || !faltan || !(ingredientes.length + faltan.length) || !APARATOS.includes(r.aparato!)) return null
   if (!Number.isInteger(r.minutos) || r.minutos! < 1 || r.minutos! > 120) return null
-  if (!Array.isArray(r.ingredientes) || !r.ingredientes.length || r.ingredientes.length > 15) return null
   if (!Array.isArray(r.pasos) || !r.pasos.length || r.pasos.length > 10) return null
-  const ingredientes = r.ingredientes.map((i) => ({ producto: texto(i?.producto, 60), cantidad: texto(i?.cantidad, 80) }))
   const pasos = r.pasos.map((p) => texto(p, 400))
-  if (ingredientes.some((i) => !i.producto || !i.cantidad) || pasos.some((p) => !p)) return null
-  return { nombre, minutos: r.minutos!, aparato: r.aparato!, ingredientes: ingredientes as Receta['ingredientes'], comprar: comprar ?? null, pasos: pasos as string[] }
+  if (pasos.some((p) => !p)) return null
+  return { nombre, minutos: r.minutos!, aparato: r.aparato!, ingredientes, faltan, pasos: pasos as string[] }
 }
 
 const NO_TENGO = /\b(estufa|sarten|olla|hornilla|comal|licuadora|vaporera)\b/
@@ -71,16 +87,18 @@ export function motivoRechazo(r: Receta, productos: Producto[]): string | null {
     if (!p?.hay || p.grupo === 'hogar') return `usa algo que no hay: ${producto}`
     grupos.push(p.grupo)
   }
-  const compra = r.comprar && normalizar(r.comprar)
-  if (compra) {
-    if (porClave.get(compra)?.hay) return 'pide comprar algo que ya hay'
-    grupos.push(porClave.get(compra)?.grupo ?? adivinarGrupo(compra))
+  const compras = r.faltan.map((f) => normalizar(f.producto))
+  for (const c of compras) {
+    if (porClave.get(c)?.hay) return 'pide comprar algo que ya hay'
+    const grupo = porClave.get(c)?.grupo ?? adivinarGrupo(c)
+    if (grupo === 'hogar') return `eso no se come: ${c}`
+    grupos.push(grupo)
   }
   if (!grupos.includes('proteina')) return 'sin proteína'
   if (!grupos.includes('verdura')) return 'sin verdura'
   if (grupos.filter((g) => g === 'ocasional').length > 1) return 'más de una cosa de vez en cuando'
 
-  const cruda = [...r.ingredientes.map((i) => normalizar(i.producto)), compra || ''].find((c) => !bienCocida(c, r.pasos))
+  const cruda = [...r.ingredientes.map((i) => normalizar(i.producto)), ...compras].find((c) => !bienCocida(c, r.pasos))
   if (cruda) return `carne mal cocida: ${cruda}`
 
   let resto = ` ${normalizar([r.nombre, ...r.pasos].join(' '))} `
@@ -88,21 +106,26 @@ export function motivoRechazo(r: Receta, productos: Producto[]): string | null {
   // Los pasos no deben colar algo que falta. Primero se quita lo que sí hay: "crema cacahuate" no es "crema".
   const largos = [...porClave].sort(([a], [b]) => b.length - a.length)
   for (const [clave, p] of largos) {
-    if (p.hay || clave === compra) resto = resto.replaceAll(` ${clave} `, ' | ')
+    // Si pide "crema ácida", los pasos pueden decir solo "crema".
+    if (p.hay || compras.some((c) => ` ${c} `.includes(` ${clave} `))) resto = resto.replaceAll(` ${clave} `, ' | ')
     else if (resto.includes(` ${clave} `)) return `menciona algo que no hay: ${p.nombre}`
   }
   return null
 }
 
-const SISTEMA = `Eres quien cocina en casa de una persona en México que quiere comer mejor sin complicarse. Propón 5 recetas distintas para UNA persona.
+const sistema = (modo: Modo) => `Eres quien cocina en casa de una persona en México que quiere comer mejor sin complicarse. Propón 5 recetas distintas para UNA persona.
 
 Equipo: SOLO un horno freidora de aire y un microondas. No hay estufa, sartén, olla, comal ni licuadora.
 
 Reglas:
-- "ingredientes": solo productos de la lista "hay", con el nombre exacto. No menciones en los pasos nada que no esté ahí.
+- "ingredientes": solo productos de la lista "hay", con el nombre exacto.
+${
+  modo === 'casa'
+    ? '- "faltan": siempre []. La persona no va a salir a comprar: no menciones nada que no esté en "hay".'
+    : '- "faltan": de 1 a 5 cosas que NO están en "hay" y habría que comprar, con nombre corto y sin cantidad en "producto" ("Aguacate"). Cosas frescas, baratas y fáciles de hallar en un súper de México. La persona quiere salir de lo mismo: propón platillos antojables y variados, aprovechando lo que ya hay cuando quede bien.\n- Todo lo que usen los pasos debe estar en "ingredientes" o en "faltan".'
+}
 - Cada receta lleva al menos una proteína y al menos una verdura. La fruta cuenta como verdura solo en desayunos o colaciones.
 - Máximo un producto del grupo "ocasional" por receta, y mejor ninguno.
-- Cuatro recetas con "comprar": null. La quinta pide comprar una sola cosa fresca y barata que la mejore mucho. Si en "hay" falta proteína o verdura, todas piden comprarla.
 - Usa las porciones indicadas. Escribe las cantidades en medidas de casa (piezas, tazas, cucharadas, palmas, puños), sin calorías ni gramos.
 - Si hay "antojo", al menos 4 de las 5 recetas lo cumplen de verdad (si pide dulce, son dulces; si pide un producto que hay, lo llevan). Dale una versión más completa: por ejemplo, a una sopa instantánea agrégale huevo y verdura y usa medio sobre. No regañes.
 - Que las combinaciones sepan bien y sean comida normal. No fuerces ingredientes raros.
@@ -112,9 +135,10 @@ Reglas:
 
 Seguridad: toda carne cruda se corta en tiras o cubos ANTES de hornearla, y se cocina SIEMPRE en el horno, nunca en el microondas, tampoco en sopas: primero se hornea y luego se agrega. El paso que la hornea la nombra y dice temperatura y minutos totales: "Hornea las tiras de pollo a 190 °C por 12-15 min, volteando a la mitad". Mínimo 180 °C y 12 min; pescado y camarón, 8 min. En el microondas el huevo siempre va batido, nunca con cascarón ni entero. Nada de metal ni aluminio en el microondas.
 
-Responde SOLO con JSON: {"recetas": [{"nombre": string, "minutos": entero, "aparato": "horno" | "microondas" | "ambos" | "ninguno", "ingredientes": [{"producto": string, "cantidad": string}], "comprar": string | null, "pasos": [string]}]}`
+Responde SOLO con JSON: {"recetas": [{"nombre": string, "minutos": entero, "aparato": "horno" | "microondas" | "ambos" | "ninguno", "ingredientes": [{"producto": string, "cantidad": string}], "faltan": [{"producto": string, "cantidad": string}], "pasos": [string]}]}`
 
 const objeto = (properties: Record<string, object>) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties })
+const lista = (producto: object) => ({ type: 'array', items: objeto({ producto, cantidad: { type: 'string' } }) })
 const esquema = (nombres: string[]) =>
   objeto({
     recetas: {
@@ -123,14 +147,15 @@ const esquema = (nombres: string[]) =>
         nombre: { type: 'string' },
         minutos: { type: 'integer' },
         aparato: { type: 'string', enum: APARATOS },
-        ingredientes: { type: 'array', items: objeto({ producto: { type: 'string', enum: nombres }, cantidad: { type: 'string' } }) },
-        comprar: { type: ['string', 'null'] },
+        // Un enum vacío no es un esquema válido.
+        ingredientes: lista(nombres.length ? { type: 'string', enum: nombres } : { type: 'string' }),
+        faltan: lista({ type: 'string' }),
         pasos: { type: 'array', items: { type: 'string' } },
       }),
     },
   })
 
-async function pedirAGroq(env: Env, entrada: unknown, nombres: string[]): Promise<unknown[]> {
+async function pedirAGroq(env: Env, modo: Modo, entrada: object, nombres: string[]): Promise<unknown[]> {
   const res = await fetch(env.GROQ_URL ?? 'https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.GROQ_API_KEY}`, 'content-type': 'application/json' },
@@ -142,7 +167,7 @@ async function pedirAGroq(env: Env, entrada: unknown, nombres: string[]): Promis
       reasoning_effort: 'low',
       response_format: { type: 'json_schema', json_schema: { name: 'recetas', strict: true, schema: esquema(nombres) } },
       messages: [
-        { role: 'system', content: SISTEMA },
+        { role: 'system', content: sistema(modo) },
         { role: 'user', content: JSON.stringify(entrada) },
       ],
     }),
@@ -155,13 +180,26 @@ async function pedirAGroq(env: Env, entrada: unknown, nombres: string[]): Promis
   return Array.isArray(recetas) ? recetas : []
 }
 
-/** Hasta 3 recetas que cumplen las reglas. */
-export async function cocinar(env: Env, productos: Producto[], porcion: Porciones, antojo: string | null): Promise<Receta[]> {
+/** La IA a veces pone en "faltan" algo que ya hay: se pasa a su lugar en vez de perder la receta. */
+function acomodar(r: Receta, hay: Producto[]): Receta {
+  const enCasa = new Map(hay.map((p) => [normalizar(p.nombre), p.nombre]))
+  const usados = new Set(r.ingredientes.map((i) => normalizar(i.producto)))
+  const nombre = (f: Porcion) => enCasa.get(normalizar(f.producto))
+  const yaHay = r.faltan.filter((f) => nombre(f) && !usados.has(normalizar(f.producto)))
+  return {
+    ...r,
+    ingredientes: [...r.ingredientes, ...yaHay.map((f) => ({ ...f, producto: nombre(f)! }))],
+    faltan: r.faltan.filter((f) => !nombre(f)),
+  }
+}
+
+/** Hasta 3 recetas que cumplen las reglas. "casa": sin comprar nada. "compras": pueden faltar hasta 5 cosas. */
+export async function cocinar(env: Env, modo: Modo, productos: Producto[], porcion: Porciones, antojo: string | null): Promise<Receta[]> {
   if (!env.GROQ_API_KEY) throw new HttpError(503, 'Falta configurar GROQ_API_KEY en el Worker')
   const hay = productos.filter((p) => p.hay && p.grupo !== 'hogar')
   const tiene = (g: string) => hay.some((p) => p.grupo === g)
-  if (!tiene('proteina') && !tiene('verdura')) throw new HttpError(422, 'No hay proteína ni verdura en casa. Toca ir por el mandado.')
-  const maxCompras = tiene('proteina') && tiene('verdura') ? 1 : 3
+  if (modo === 'casa' && !(tiene('proteina') && tiene('verdura')))
+    throw new HttpError(422, `No hay ${tiene('verdura') ? 'proteína' : 'verdura ni fruta'} en casa. Prueba con "Ir de compras".`)
 
   // Al servicio externo van las porciones, nunca el peso ni la edad.
   const entrada = {
@@ -172,7 +210,7 @@ export async function cocinar(env: Env, productos: Producto[], porcion: Porcione
   for (let intento = 0; intento < 2; intento++) {
     let crudas: unknown[]
     try {
-      crudas = await pedirAGroq(env, entrada, hay.map((p) => p.nombre))
+      crudas = await pedirAGroq(env, modo, entrada, hay.map((p) => p.nombre))
     } catch (e) {
       if (e instanceof HttpError) throw e
       console.error('groq: falló', String(e))
@@ -180,15 +218,13 @@ export async function cocinar(env: Env, productos: Producto[], porcion: Porcione
     }
     const buenas: Receta[] = []
     for (const cruda of crudas) {
-      const r = leerReceta(cruda)
-      const motivo = r ? motivoRechazo(r, productos) : 'forma inválida'
+      const leida = leerReceta(cruda)
+      const r = leida && acomodar(leida, hay)
+      const motivo = !r ? 'forma inválida' : modo === 'casa' && r.faltan.length ? 'pide comprar' : motivoRechazo(r, productos)
       if (motivo) console.warn('receta descartada:', motivo)
       else buenas.push(r!)
     }
-    const deCasa = buenas.filter((r) => !r.comprar)
-    const conCompra = buenas.filter((r) => r.comprar).slice(0, maxCompras)
-    const salida = [...deCasa.slice(0, 3 - Math.min(1, conCompra.length)), ...conCompra].slice(0, 3)
-    if (salida.length) return salida
+    if (buenas.length) return buenas.slice(0, 3)
   }
   throw new HttpError(502, 'No salió ninguna receta buena. Intenta de nuevo.')
 }

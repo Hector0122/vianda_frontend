@@ -26,14 +26,19 @@ const hasta = async (que, f, ms = 20_000) => {
   }
   throw new Error(`No pasó a tiempo: ${que}`)
 }
-const api = async (path) => (await fetch(`${URL_APP}/api${path}`, { headers: { authorization: `Bearer ${LLAVE}` } })).json()
+const api = async (path, method = 'GET', body) => (await fetch(`${URL_APP}/api${path}`, { method, headers: { authorization: `Bearer ${LLAVE}` }, body: body && JSON.stringify(body) })).json()
 const producto = async (nombre) => (await api('/todo')).productos.find((p) => p.nombre === nombre)
 
-const receta = (nombre, productos, comprar) => ({
-  nombre, minutos: 12, aparato: 'horno', comprar, pasos: ['Hornea a 180 °C por 8 min.'], ingredientes: productos.map((producto) => ({ producto, cantidad: '1 pieza' })),
+const porciones = (productos) => productos.map((producto) => ({ producto, cantidad: '1 pieza' }))
+const receta = (nombre, productos, compras = []) => ({
+  nombre, minutos: 12, aparato: 'horno', pasos: ['Hornea a 180 °C por 8 min.'], ingredientes: porciones(productos), faltan: porciones(compras),
 })
-const groq = createServer((_, res) => {
-  const recetas = [receta('Torta de huevo', ['Huevo', 'Lechuga', 'Bolillo'], null), receta('Inventada', ['Salmón'], null), receta('Huevo con jitomate', ['Huevo'], 'Jitomate')]
+const groq = createServer(async (req, res) => {
+  let cuerpo = ''
+  for await (const d of req) cuerpo += d
+  const recetas = cuerpo.includes('no va a salir a comprar')
+    ? [receta('Torta de huevo', ['Huevo', 'Lechuga', 'Pan Bimbo']), receta('Inventada', ['Salmón', 'Lechuga'])]
+    : [receta('Tostadas de atún', ['Atún', 'Lechuga', 'Mayonesa'], ['Aguacate', 'Tostadas'])]
   res.setHeader('content-type', 'application/json').end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ recetas }) } }] }))
 })
 
@@ -67,16 +72,29 @@ try {
     return r.result.value
   }
   const ver = (texto) => hasta(`ver "${texto}"`, () => js(`document.body.innerText.includes(${JSON.stringify(texto)})`))
-  // Toca el primer elemento visible cuyo texto o aria-label es exactamente ese.
-  const tocar = (selector, texto) => hasta(`tocar "${texto}"`, () => js(`(() => {
-    const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => !e.disabled && (e.getAttribute('aria-label') ?? e.innerText).trim() === ${JSON.stringify(texto)})
-    e?.click(); return !!e })()`))
+  // Toca de verdad (con el ratón) el primer elemento con ese texto o aria-label; falla si algo lo tapa.
+  const tocar = async (selector, texto) => {
+    const punto = await hasta(`tocar "${texto}"`, () => js(`(() => {
+      const limpio = (e) => (e.getAttribute('aria-label') ?? e.innerText).replace(/\\p{Extended_Pictographic}|\\uFE0F/gu, '').replace(/\\s+/g, ' ').trim()
+      const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => !e.disabled && limpio(e) === ${JSON.stringify(texto)})
+      if (!e) return null
+      e.scrollIntoView({ block: 'center' })
+      const c = e.getBoundingClientRect(), x = c.x + c.width / 2, y = c.y + c.height / 2
+      return e.contains(document.elementFromPoint(x, y)) ? { x, y } : null })()`))
+    for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...punto, button: 'left', clickCount: 1 })
+  }
   const escribir = async (selector, texto) => {
     await hasta(selector, () => js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e?.focus(); e?.select?.(); return !!e })()`))
     await cdp('Input.insertText', { text: texto })
   }
   const foto = async (nombre) => {
-    if (process.env.FOTOS) writeFileSync(join(process.env.FOTOS, `${nombre}.png`), Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64'))
+    if (!process.env.FOTOS) return
+    await js(`scrollTo(0, 0)`)
+    for (const value of ['light', 'dark']) {
+      await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] })
+      await new Promise((r) => setTimeout(r, 300))
+      writeFileSync(join(process.env.FOTOS, `${nombre}-${value}.png`), Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64'))
+    }
   }
   const senal = (hay) => cdp('Network.emulateNetworkConditions', { offline: !hay, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
 
@@ -93,36 +111,52 @@ try {
   await foto('despensa')
   console.log('✓ entra solo con la llave correcta')
 
-  await tocar('label', 'Crema')
-  await hasta('Crema en la base', async () => (await producto('Crema')).hay)
-  await ver('Por comprar 5')
-  await tocar('label', 'Crema')
-  await hasta('Crema de regreso', async () => !(await producto('Crema')).hay)
+  await tocar('button', 'Huevo')
+  await hasta('Huevo se acabó', async () => !(await producto('Huevo')).hay)
+  await tocar('button', 'Por comprar 7')
+  await foto('comprar')
+  await tocar('label', 'Huevo')
+  await hasta('Huevo comprado', async () => (await producto('Huevo')).hay)
+  await escribir('input[aria-label=Producto]', 'Kiwi')
+  await tocar('button', 'Agregar')
+  await hasta('Kiwi en el mandado', async () => (await producto('Kiwi'))?.hay === false)
+  await tocar('button', 'Eliminar Kiwi')
+  await tocar('button', 'Confirmar: eliminar Kiwi')
+  await hasta('Kiwi borrado', async () => !(await producto('Kiwi')))
+  console.log('✓ se acabó, comprado, agregar y borrar del mandado llegan a la base')
+
+  await tocar('button', 'En casa 29')
   await escribir('input[aria-label=Producto]', 'Brócoli')
   await tocar('button', 'Agregar')
-  await hasta('Brócoli en la base', async () => (await producto('Brócoli'))?.grupo === 'verdura')
-  console.log('✓ marcar, desmarcar y agregar llegan a la base')
-
-  await tocar('button', 'Editar')
+  await hasta('Brócoli en casa', async () => (await producto('Brócoli'))?.hay)
+  await tocar('button', 'Editar o borrar')
   await js(`(() => { const s = document.querySelector('select[aria-label="Grupo de Brócoli"]'); s.value = 'extra'; s.dispatchEvent(new Event('change', { bubbles: true })) })()`)
   await hasta('grupo en la base', async () => (await producto('Brócoli')).grupo === 'extra')
+  await tocar('button', 'Eliminar Bolillo')
+  await tocar('button', 'Confirmar: eliminar Bolillo')
+  await hasta('Bolillo borrado', async () => !(await producto('Bolillo')))
   await foto('editar')
-  await tocar('button', 'Eliminar Brócoli')
-  await tocar('button', 'Confirmar: eliminar Brócoli')
-  await hasta('Brócoli borrado', async () => !(await producto('Brócoli')))
   await tocar('button', 'Listo')
-  console.log('✓ cambiar de grupo y borrar llegan a la base')
+  await tocar('button', 'Agregar Jitomate al mandado')
+  await hasta('Jitomate en el mandado', async () => (await producto('Jitomate'))?.hay === false)
+  console.log('✓ agregar, cambiar de grupo, borrar y sugerencias de En casa llegan a la base')
 
   await senal(false)
-  await tocar('label', 'Totopos')
+  await tocar('button', 'Sal')
   await ver('Sin conexión')
-  assert.equal((await producto('Totopos')).hay, false)
+  assert.equal((await producto('Sal')).hay, true)
   await senal(true)
   await js(`window.dispatchEvent(new Event('online'))`)
-  await hasta('Totopos en la base', async () => (await producto('Totopos')).hay)
+  await hasta('Sal en la base', async () => !(await producto('Sal')).hay)
   console.log('✓ lo marcado sin señal se manda al volver')
 
-  await tocar('a', 'Perfil')
+  await api('/productos', 'POST', { nombre: 'Desde otro cel' })
+  await js(`document.dispatchEvent(new Event('visibilitychange'))`)
+  await tocar('button', 'Por comprar 9')
+  await ver('Desde otro cel')
+  console.log('✓ al volver a la app se ve lo cambiado en otro dispositivo')
+
+  await tocar('a', 'Mi plato')
   await escribir('input[name=peso]', '80')
   await escribir('input[name=altura]', '175')
   await escribir('input[name=edad]', '35')
@@ -130,25 +164,33 @@ try {
   await tocar('button', 'Guardar')
   await ver('1 palma y media')
   assert.deepEqual((await api('/todo')).perfil, { peso: 80, altura: 175, edad: 35, actividad: 'poca', objetivo: 'musculo' })
-  await foto('perfil')
+  await foto('plato')
   console.log('✓ el perfil se guarda y cambia las porciones')
 
-  await tocar('a', '¿Qué cocino?')
-  await tocar('button', 'Dame ideas')
+  await tocar('a', 'Cocinar')
+  await tocar('button', 'Dulce')
   await ver('Torta de huevo')
   assert.equal(await js(`document.body.innerText.includes('Inventada')`), false)
+  await ver('Tienes todo')
   await foto('cocinar')
-  await tocar('button', 'Agregar al mandado')
-  await hasta('Jitomate en el mandado', async () => (await producto('Jitomate'))?.hay === false)
+  await tocar('button', 'Ir de compras')
+  await tocar('button', 'Dame ideas')
+  await ver('Te falta: Aguacate, Tostadas')
+  await foto('compras')
+  await tocar('summary', await js(`document.querySelector('.receta summary').innerText.replace(/\\p{Extended_Pictographic}|\\uFE0F/gu, '').replace(/\\s+/g, ' ').trim()`))
+  await ver('Hornea a 180')
+  await foto('receta')
+  await tocar('button', 'Agregar lo que falta al mandado')
+  await hasta('lo que falta en el mandado', async () => (await producto('Aguacate'))?.hay === false && (await producto('Tostadas'))?.hay === false)
+  await ver('Ya está en el mandado')
   await tocar('button', 'Guardar receta')
-  await hasta('receta en la base', async () => (await api('/todo')).recetas[0]?.nombre === 'Torta de huevo')
+  await hasta('receta en la base', async () => (await api('/todo')).recetas[0]?.nombre === 'Tostadas de atún')
   await cdp('Page.reload')
   await ver('Guardadas 1')
-  await js(`document.querySelector('.receta').open = true`)
-  await tocar('button', 'Eliminar Torta de huevo')
-  await tocar('button', 'Confirmar: eliminar Torta de huevo')
+  await tocar('button', 'Eliminar Tostadas de atún')
+  await tocar('button', 'Confirmar: eliminar Tostadas de atún')
   await hasta('receta borrada', async () => !(await api('/todo')).recetas.length)
-  console.log('✓ pedir recetas, mandar al mandado, guardar y borrar')
+  console.log('✓ recetas con lo que hay, ir de compras, mandar lo que falta, guardar y borrar')
 } finally {
   groq.close()
   for (const p of procesos) try { process.kill(-p.pid) } catch { /* ya cerró */ }

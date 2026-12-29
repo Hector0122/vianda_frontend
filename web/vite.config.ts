@@ -2,8 +2,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// Fondo de la app (--background de arcd_kit en modo oscuro, src/tokens.css): el manifest pide un hex.
-const FONDO = '#0A0B0D'
+// Fondo oscuro de la app (src/index.css): el manifest solo acepta uno.
+const FONDO = '#121a12'
 
 export default defineConfig({
   plugins: [

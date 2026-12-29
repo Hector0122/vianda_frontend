@@ -18,16 +18,36 @@ export function Perfil({ datos: { perfil, porciones } }: { datos: Todo }) {
   return (
     <>
       <header className="encabezado">
-        <h1>Perfil</h1>
+        <h1 className="display">Mi plato</h1>
       </header>
-      <section className="tarjeta" aria-label="Tu plato">
-        <h2>Tu plato, en cada comida</h2>
-        <ul className="porciones">
-          <li>Proteína: {medida(porciones.palmas, 'palma')} de tu mano</li>
-          <li>Arroz, tortillas o pan: {medida(porciones.punos, 'puño')}</li>
-          <li>Verdura: medio plato</li>
-        </ul>
-      </section>
+      <div className="plato" role="img" aria-label="Medio plato de verdura, un cuarto de proteína y un cuarto de energía">
+        <span>🥬</span>
+        <span>🍗</span>
+        <span>🍚</span>
+      </div>
+      <ul className="porciones">
+        <li className="g-verdura">
+          <span aria-hidden="true">🥬</span>
+          <div>
+            <strong>Verdura</strong> medio plato
+          </div>
+        </li>
+        <li className="g-proteina">
+          <span aria-hidden="true">✋</span>
+          <div>
+            <strong>Proteína</strong> {medida(porciones.palmas, 'palma')} de tu mano
+          </div>
+        </li>
+        <li className="g-energia">
+          <span aria-hidden="true">✊</span>
+          <div>
+            <strong>Arroz, tortillas o pan</strong> {medida(porciones.punos, 'puño')}
+          </div>
+        </li>
+      </ul>
+      {/* Abierto hasta que haya datos: sin ellos las porciones son genéricas. */}
+      <details className="tarjeta" open={!perfil}>
+        <summary>{perfil ? 'Editar mis datos' : 'Pon tus datos para ajustar las porciones'}</summary>
       <form
         // Al llegar el perfil del servidor, los campos toman esos valores.
         key={JSON.stringify(perfil)}
@@ -61,6 +81,7 @@ export function Perfil({ datos: { perfil, porciones } }: { datos: Todo }) {
         </button>
         <p className="pista">Son porciones generales para adultos sanos. Con diabetes, embarazo u otra condición, consulta a un nutriólogo.</p>
       </form>
+      </details>
     </>
   )
 }

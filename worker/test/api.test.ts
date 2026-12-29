@@ -3,8 +3,8 @@ import { createHarness, mockGroq, TOKEN } from './fakes'
 
 afterEach(() => vi.unstubAllGlobals())
 
-const receta = (nombre: string, productos: string[], comprar: string | null = null) => ({
-  nombre, minutos: 15, aparato: 'horno', comprar, pasos: ['Hornea a 180 °C por 5 min.'],
+const receta = (nombre: string, productos: string[], ...compras: string[]) => ({
+  nombre, minutos: 15, aparato: 'horno', faltan: compras.map((producto) => ({ producto, cantidad: '1 pieza' })), pasos: ['Hornea a 180 °C por 5 min.'],
   ingredientes: productos.map((producto) => ({ producto, cantidad: '1 pieza' })),
 })
 const buena = (n: string) => receta(n, ['Huevo', 'Lechuga'])
@@ -77,14 +77,31 @@ describe('cocinar', () => {
     expect(JSON.stringify(enviado)).not.toMatch(/83\.7|178|"edad"|"peso"/)
   })
 
-  it('descarta las que rompen reglas y deja dos de casa y una con compra', async () => {
-    mockGroq({
-      recetas: [receta('Sin verdura', ['Huevo', 'Bolillo']), buena('A'), receta('Inventada', ['Salmón', 'Lechuga']), buena('B'), buena('C'),
-        receta('Con jitomate', ['Huevo', 'Bolillo'], 'Jitomate'), receta('Con pepino', ['Huevo'], 'Pepino')],
+  it('con lo que tengo: descarta las que rompen reglas o piden comprar', async () => {
+    const spy = mockGroq({
+      recetas: [receta('Sin verdura', ['Huevo', 'Bolillo']), buena('A'), receta('Inventada', ['Salmón', 'Lechuga']), receta('Compra', ['Huevo', 'Lechuga'], 'Jitomate'), buena('B')],
     })
-    const r = await createHarness().call('POST', '/cocinar', {})
+    const r = await createHarness().call('POST', '/cocinar', { modo: 'casa' })
     expect(r.status).toBe(200)
-    expect(r.body.recetas.map((x: any) => x.nombre)).toEqual(['A', 'B', 'Con jitomate'])
+    expect(r.body.recetas.map((x: any) => x.nombre)).toEqual(['A', 'B'])
+    expect(JSON.parse(String(spy.mock.calls[0][1]!.body)).messages[0].content).toContain('no va a salir a comprar')
+  })
+
+  it('ir de compras: acepta varias cosas y mueve lo que ya hay', async () => {
+    const spy = mockGroq({ recetas: [receta('Tostadas', ['Atún'], 'Aguacate', 'Jitomate', 'bolillo')] })
+    const r = await createHarness().call('POST', '/cocinar', { modo: 'compras' })
+    expect(r.body.recetas[0].ingredientes.map((i: any) => i.producto)).toEqual(['Atún', 'Bolillo'])
+    expect(r.body.recetas[0].faltan.map((i: any) => i.producto)).toEqual(['Aguacate', 'Jitomate'])
+    expect(JSON.parse(String(spy.mock.calls[0][1]!.body)).messages[0].content).toContain('de 1 a 5 cosas')
+  })
+
+  it('ir de compras funciona con la despensa vacía; un modo raro es 400', async () => {
+    const h = createHarness()
+    h.sqlite.exec('UPDATE productos SET hay = 0')
+    const spy = mockGroq({ recetas: [receta('Ensalada', [], 'Huevo', 'Jitomate')] })
+    expect((await h.call('POST', '/cocinar', { modo: 'compras' })).body.recetas).toHaveLength(1)
+    expect(String(spy.mock.calls[0][1]!.body)).not.toContain('"enum":[]')
+    expect((await h.call('POST', '/cocinar', { modo: 'x' })).status).toBe(400)
   })
 
   it('si ninguna sirve reintenta una vez, y si tampoco, avisa', async () => {
@@ -102,14 +119,21 @@ describe('cocinar', () => {
     expect(spy).toHaveBeenCalledTimes(1)
   })
 
-  it('sin proteína ni verdura, o sin GROQ_API_KEY, no llama a Groq', async () => {
+  it('con lo que tengo, sin proteína o verdura, o sin GROQ_API_KEY, no llama a Groq', async () => {
     const spy = mockGroq({})
     const h = createHarness()
-    h.sqlite.exec("UPDATE productos SET hay = 0 WHERE grupo IN ('proteina', 'verdura')")
+    h.sqlite.exec("UPDATE productos SET hay = 0 WHERE grupo = 'verdura'")
     expect((await h.call('POST', '/cocinar', {})).status).toBe(422)
     expect((await createHarness({ GROQ_API_KEY: undefined }).call('POST', '/cocinar', {})).status).toBe(503)
     expect(spy).not.toHaveBeenCalled()
   })
+})
+
+it('una receta guardada con el formato viejo llega con el nuevo', async () => {
+  const h = createHarness()
+  const { faltan: _, ...vieja } = buena('Vieja')
+  h.sqlite.prepare("INSERT INTO recetas VALUES ('v1', ?, '2026')").run(JSON.stringify({ ...vieja, comprar: 'Limón' }))
+  expect((await h.call('GET', '/todo')).body.recetas).toEqual([{ id: 'v1', ...vieja, faltan: [{ producto: 'Limón', cantidad: 'lo necesario' }] }])
 })
 
 it('guardar una receta y quitarla', async () => {

@@ -1,18 +1,39 @@
 import { useState } from 'react'
 import { DeleteButton, intentar } from '../components'
-import { avisos, GRUPOS } from '../lib'
+import { avisos, dibujo, GRUPOS } from '../lib'
 import { agregarProducto, borrarProducto, cambiarProducto } from '../store'
+import { Toast } from '../toast'
 import type { Grupo, Producto } from '../types'
 
-function Fila({ p, editando }: { p: Producto; editando: boolean }) {
+const Dibujo = ({ p }: { p: Producto }) => (
+  <span className="dibujo" aria-hidden="true">
+    {dibujo(p.nombre, p.grupo)}
+  </span>
+)
+
+function Losa({ p }: { p: Producto }) {
+  return (
+    <button
+      type="button"
+      className={`losa g-${p.grupo}`}
+      onClick={() => {
+        Toast.show({ text1: `${p.nombre} pasó a "Por comprar"` })
+        void intentar(cambiarProducto(p.id, { hay: false }))
+      }}
+    >
+      <Dibujo p={p} />
+      {p.nombre}
+    </button>
+  )
+}
+
+function Renglon({ p, conGrupo }: { p: Producto; conGrupo?: boolean }) {
   return (
     <li className="producto">
-      <label>
-        <input type="checkbox" checked={p.hay} onChange={(e) => void intentar(cambiarProducto(p.id, { hay: e.target.checked }))} />
-        {p.nombre}
-      </label>
-      {editando && (
+      {conGrupo ? (
         <>
+          <Dibujo p={p} />
+          <span className="nombre">{p.nombre}</span>
           <select className="entrada" value={p.grupo} aria-label={`Grupo de ${p.nombre}`} onChange={(e) => void intentar(cambiarProducto(p.id, { grupo: e.target.value as Grupo }))}>
             {GRUPOS.map((g) => (
               <option key={g.key} value={g.key}>
@@ -20,82 +41,116 @@ function Fila({ p, editando }: { p: Producto; editando: boolean }) {
               </option>
             ))}
           </select>
-          <DeleteButton title={p.nombre} onConfirm={() => void intentar(borrarProducto(p.id))} />
         </>
+      ) : (
+        <label>
+          <input type="checkbox" checked={p.hay} onChange={() => void intentar(cambiarProducto(p.id, { hay: true }))} />
+          <Dibujo p={p} />
+          <span className="nombre">{p.nombre}</span>
+        </label>
       )}
+      <DeleteButton title={p.nombre} onConfirm={() => void intentar(borrarProducto(p.id), `${p.nombre} se borró`)} />
     </li>
   )
 }
 
 export function Despensa({ productos }: { productos: Producto[] }) {
+  const [vista, setVista] = useState<'casa' | 'comprar'>('casa')
   const [nombre, setNombre] = useState('')
   const [editando, setEditando] = useState(false)
-  const faltan = productos.filter((p) => !p.hay)
   const hay = productos.filter((p) => p.hay)
+  const faltan = productos.filter((p) => !p.hay)
+  const enCasa = vista === 'casa'
+
+  async function agregar() {
+    const nuevo = await agregarProducto(nombre)
+    if (enCasa) await cambiarProducto(nuevo.id, { hay: true })
+    setNombre('') // el texto se borra solo si se guardó
+  }
 
   return (
     <>
       <header className="encabezado">
-        <h1>Despensa</h1>
-        <button type="button" className="boton chico" aria-pressed={editando} onClick={() => setEditando(!editando)}>
-          {editando ? 'Listo' : 'Editar'}
-        </button>
+        <h1 className="display">Tu despensa</h1>
       </header>
+      <div className="segmento" role="group" aria-label="Qué ver">
+        <button type="button" aria-pressed={enCasa} onClick={() => setVista('casa')}>
+          En casa {hay.length}
+        </button>
+        <button type="button" aria-pressed={!enCasa} onClick={() => setVista('comprar')}>
+          Por comprar {faltan.length}
+        </button>
+      </div>
       <form
         className="buscador"
         onSubmit={(e) => {
           e.preventDefault()
-          // El texto se borra solo si se guardó.
-          void intentar(
-            agregarProducto(nombre).then(() => setNombre('')),
-            `${nombre.trim()} está en el mandado`,
-          )
+          void intentar(agregar(), `${nombre.trim()} se agregó`)
         }}
       >
-        <input className="entrada" placeholder="Agregar al mandado…" aria-label="Producto" value={nombre} maxLength={60} onChange={(e) => setNombre(e.target.value)} enterKeyHint="done" />
+        <input className="entrada" placeholder={enCasa ? 'Agregar algo que tengo…' : 'Agregar al mandado…'} aria-label="Producto" value={nombre} maxLength={60} onChange={(e) => setNombre(e.target.value)} enterKeyHint="done" />
         <button type="submit" className="boton primario" disabled={!nombre.trim()}>
           Agregar
         </button>
       </form>
-      {avisos(productos).map((a) => (
-        <p key={a} className="aviso">
-          {a}
-        </p>
+      {avisos(productos).map(({ texto, ideas }) => (
+        <section key={texto} className="tarjeta sugerencia">
+          <strong>{texto}</strong>
+          {ideas.length ? (
+            <div className="chips">
+              {ideas.map((i) => (
+                <button key={i} type="button" className="chip" aria-label={`Agregar ${i} al mandado`} onClick={() => void intentar(agregarProducto(i), `${i} está en el mandado`)}>
+                  {dibujo(i)} + {i}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className="tenue">Ya tienes ideas en "Por comprar".</span>
+          )}
+        </section>
       ))}
 
-      <section className="grupo" aria-label="Por comprar">
-        <h2>
-          Por comprar <span className="contador">{faltan.length}</span>
-        </h2>
-        {faltan.length ? (
+      {enCasa ? (
+        <>
+          <div className="encabezado">
+            <p className="tenue">{editando ? 'Cambia el grupo o borra.' : 'Toca lo que se acabó.'}</p>
+            <button type="button" className="boton chico" aria-pressed={editando} onClick={() => setEditando(!editando)}>
+              {editando ? 'Listo' : 'Editar o borrar'}
+            </button>
+          </div>
+          {GRUPOS.map((g) => {
+            const suyos = hay.filter((p) => p.grupo === g.key)
+            if (!suyos.length) return null
+            return (
+              <section key={g.key} className="grupo" aria-label={g.label}>
+                <h2>{g.label}</h2>
+                {editando ? (
+                  <ul className="lista">
+                    {suyos.map((p) => (
+                      <Renglon key={p.id} p={p} conGrupo />
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="losas">
+                    {suyos.map((p) => (
+                      <Losa key={p.id} p={p} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )
+          })}
+        </>
+      ) : (
+        <>
+          <p className="tenue">{faltan.length ? 'Marca lo que ya compraste, o bórralo si ya no lo quieres.' : 'No falta nada por ahora.'}</p>
           <ul className="lista">
             {faltan.map((p) => (
-              <Fila key={p.id} p={p} editando={editando} />
+              <Renglon key={p.id} p={p} />
             ))}
           </ul>
-        ) : (
-          <p className="tenue">No falta nada. Desmarca algo cuando se acabe.</p>
-        )}
-      </section>
-
-      <section className="grupo" aria-label="En casa">
-        <h2>
-          En casa <span className="contador">{hay.length}</span>
-        </h2>
-        {GRUPOS.map((g) => {
-          const suyos = hay.filter((p) => p.grupo === g.key)
-          return suyos.length ? (
-            <div key={g.key} className={`g-${g.key}`}>
-              <h3>{g.label}</h3>
-              <ul className="lista">
-                {suyos.map((p) => (
-                  <Fila key={p.id} p={p} editando={editando} />
-                ))}
-              </ul>
-            </div>
-          ) : null
-        })}
-      </section>
+        </>
+      )}
     </>
   )
 }
