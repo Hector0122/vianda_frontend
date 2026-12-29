@@ -18,7 +18,7 @@ const motivo = (productos: string[], extra?: Partial<Receta>) => motivoRechazo(r
 describe('reglas de una receta', () => {
   it('acepta proteína + verdura con lo que hay, aunque la IA escriba sin acento o con "de"', () => {
     expect(motivo(['Huevo', 'Lechuga', 'Bolillo'])).toBeNull()
-    expect(motivo(['Huevo', 'platano', 'Crema de cacahuate'], { pasos: ['Unta la crema de cacahuate.'] })).toBeNull()
+    expect(motivo(['Huevo', 'platano', 'Crema de cacahuate'], { pasos: ['Cocina el huevo batido en el microondas 2 min.', 'Unta la crema de cacahuate.'] })).toBeNull()
   })
   it.each([
     [['Huevo', 'Lechuga', 'Salsa verde'], {}, /no hay: Salsa verde/],
@@ -34,7 +34,7 @@ describe('reglas de una receta', () => {
     expect(motivo(productos, extra)).toMatch(esperado)
   })
   it('lo que pide comprar cuenta como verdura; "cebolla" no se confunde con "olla"', () => {
-    expect(motivo(['Huevo', 'Bolillo'], { faltan: faltan('Cebolla'), pasos: ['Pica la cebolla.'] })).toBeNull()
+    expect(motivo(['Huevo', 'Bolillo'], { faltan: faltan('Cebolla'), pasos: ['Cocina el huevo batido en el microondas 2 min.', 'Pica la cebolla.'] })).toBeNull()
   })
   it('la receta real de Groq con pollo crudo al microondas se rechaza', () => {
     const pasos = [
@@ -92,14 +92,53 @@ describe('reglas de una receta', () => {
   it('también cuida la carne que manda comprar; lo ya cocido no necesita horno', () => {
     const micro = { pasos: ['Calienta en el microondas 3 min.'] }
     expect(motivo(['Huevo', 'Lechuga'], { faltan: faltan('Camarones'), ...micro })).toMatch(/mal cocida/)
-    expect(motivo(['Huevo', 'Lechuga'], { faltan: faltan('Camarones'), pasos: ['Hornea los camarones a 190 °C por 8 min.'] })).toBeNull()
+    expect(motivo(['Huevo', 'Lechuga'], { faltan: faltan('Camarones'), pasos: ['Cocina el huevo batido en el microondas 2 min.', 'Hornea los camarones a 190 °C por 8 min.'] })).toBeNull()
     expect(motivo(['Huevo', 'Lechuga'], { faltan: faltan('Pollo rostizado'), ...micro })).toBeNull()
+  })
+  it('la gelatina real de Groq con huevo revuelto y verduras se rechaza', () => {
+    const casa = [P('gelatina', 'ocasional'), P('Huevo', 'proteina'), P('crutones', 'extra'), P('Lata verduras', 'verdura'), P('Plátano', 'verdura'), P('Leche', 'extra')]
+    const con = (productos: string[], ...pasos: string[]) => motivoRechazo(receta(productos, { pasos }), casa)
+    const huevo = 'Bate el huevo en un tazón y cocina en microondas 1 min, revuelve, y cocina 1 min más hasta que quede como revuelto suave.'
+    expect(con(['gelatina', 'Huevo', 'crutones', 'Lata verduras'], 'Disuelve la gelatina.', 'Refrigera 4 horas.', huevo)).toMatch(/dulce con salado/)
+    expect(con(['gelatina', 'Huevo', 'Plátano'], 'Disuelve la gelatina.', 'Refrigera 4 horas.', huevo)).toMatch(/dulce con salado/)
+    // De postre sí, si le da tiempo de cuajar.
+    expect(con(['gelatina', 'Plátano', 'Leche'], 'Disuelve la gelatina.', 'Refrigera al menos 4 horas.')).toBeNull()
+    expect(con(['gelatina', 'Plátano'], 'Disuelve la gelatina.', 'Refrigera 10 min.')).toMatch(/cuajar/)
+    expect(con(['gelatina', 'Plátano'], 'Disuelve la gelatina.', 'Refrigera 1 hora.')).toMatch(/cuajar/)
+  })
+  it('un pan o panqué se vale sin verdura, pero con el huevo cocido', () => {
+    const casa = [P('harina de trigo', 'extra'), P('Huevo', 'proteina'), P('Leche', 'extra'), P('vainilla', 'extra'), P('Tortillas harina', 'energia'), P('Pechuga de pollo', 'proteina')]
+    const con = (productos: string[], ...pasos: string[]) => motivoRechazo(receta(productos, { pasos }), casa)
+    const masa = ['harina de trigo', 'Huevo', 'Leche', 'vainilla']
+    expect(con(masa, 'Mezcla la harina, el huevo y la leche.', 'Hornea el panqué a 170 °C por 25 min.')).toBeNull()
+    expect(con(masa, 'Mezcla todo con el huevo en una taza.', 'Cocina 90 seg en el microondas.')).toBeNull()
+    expect(con(['harina de trigo', 'Leche'], 'Forma los bisquets.', 'Hornea a 180 °C por 15 min.')).toBeNull()
+    expect(con(masa, 'Mezcla la harina, el huevo y la leche.', 'Refrigera la masa y sirve.')).toMatch(/huevo sin cocer/)
+    // Lo demás sigue necesitando verdura.
+    expect(con(['Tortillas harina', 'Huevo'], 'Cocina el huevo en el microondas 2 min.')).toMatch(/sin verdura/)
+    expect(con(['harina de trigo', 'Pechuga de pollo'], 'Hornea las tiras de pollo a 190 °C por 15 min.')).toMatch(/sin verdura/)
+  })
+  it.each([
+    [['Bate los huevos y cocínalos en el microondas 1 min, revuelve y 1 min más.'], true],
+    [['Bate los huevos y viértelos sobre la zanahoria.', 'Cocina en el microondas 1 min, revuelve, luego 1 min más.'], true],
+    [['Bate el huevo con el plátano.', 'Vierte en un molde.', 'Hornea a 180 °C por 15 min.'], true],
+    [['Bate el huevo.', 'Cocina 90 seg en el microondas.'], true],
+    [['Bate los huevos en una taza.', 'Cocina 1 min, revuelve, cocina 1 min más hasta que estén revueltos.'], true], // real
+    [['Bate el huevo y agrégalo a la ensalada.'], false],
+    [['Bate el huevo.', 'Calienta el arroz en el microondas 2 min.', 'Mezcla todo y sirve.'], false],
+    [['Calienta el arroz en el microondas 2 min.', 'Agrega el huevo batido y sirve.'], false],
+    [['Bate el huevo y cocina en el microondas 30-45 seg.'], false],
+    [['En el microondas, bate el huevo 30-45 seg.', 'En la freidora a 180 °C por 5 min, saltea la cebolla.', 'Añade el pollo horneado y el huevo revuelto; mezcla 2 min más.'], false], // real
+  ] as [string[], boolean][])('huevo: %j → %j', (pasos, vale) => {
+    const m = motivo(['Huevo', 'Lechuga'], { pasos })
+    if (vale) expect(m).toBeNull()
+    else expect(m).toMatch(/huevo sin cocer/)
   })
   it('con varias compras, cada una cuenta para las reglas', () => {
     expect(motivo(['Bolillo'], { faltan: faltan('Queso panela', 'Jitomate') })).toBeNull()
     expect(motivo(['Huevo', 'Lechuga', 'Jamón'], { faltan: faltan('Chorizo') })).toMatch(/de vez en cuando/)
     expect(motivo(['Huevo', 'Lechuga'], { faltan: faltan('Servilletas') })).toMatch(/no se come/)
-    expect(motivo(['Huevo', 'Lechuga'], { faltan: faltan('Crema ácida'), pasos: ['Agrega la crema.'] })).toBeNull()
+    expect(motivo(['Huevo', 'Lechuga'], { faltan: faltan('Crema ácida'), pasos: ['Cocina el huevo batido en el microondas 2 min.', 'Agrega la crema.'] })).toBeNull()
   })
   it('una receta guardada con el formato viejo se sigue leyendo', () => {
     const { faltan: _, ...vieja } = receta(['Huevo'])

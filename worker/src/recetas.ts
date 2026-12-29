@@ -104,6 +104,26 @@ function bienCocida(clave: string, pasos: string[]): boolean {
   })
 }
 
+const HUEVO = /\bhuevos?\b/
+const DULCE = /\b(gelatina|mermelada|chocolate|helado|galleta)s?\b/
+const SALADO = /\b(pollo|pechuga|carne|molida|bistec|res|cerdo|pavo|chorizo|tocino|jamon|salchicha|pescado|filete|atun|sardina|camaron(es)?|frijol(es)?|lenteja|garbanzo|maruchan|sopa|consome|salsa|valentina|mayonesa|mostaza|catsup|aderezo|crutones|totopos|papas?|pure|arroz|lechuga|jitomate|tomate|cebolla|zanahoria|calabacita|brocoli|espinaca|nopal(es)?|pepino|chile|pimiento|champinon(es)?|coliflor|repollo|ejote|chayote|verdura|apio|chicharo|acelga|aguacate)s?\b/
+
+/** Tras aparecer el huevo, algo lo calienta 1 min o más. "Calienta el arroz 2 min" no cuenta; en un pan, el huevo va en la masa y sí cuenta. */
+function huevoCocido(pasos: string[], pan: boolean): boolean {
+  const textos = pasos.map(sinAcentos)
+  const primero = textos.findIndex((t) => HUEVO.test(t))
+  // De "1-2 min" cuenta el 1; los tiempos de un paso se suman: "1 min, revuelve, y 1 min más".
+  const minutos = (t: string) =>
+    [...t.matchAll(/(\d+)(?:\s*(?:\p{Pd}|a|o)\s*\d+)?\s*(min|seg|s\b)/gu)].reduce((suma, [, n, unidad]) => suma + (unidad === 'min' ? Number(n) : Number(n) / 60), 0)
+  return textos.some((t, i) => {
+    if (i < primero || !/\b(microond|horno|horne(?!ad)|freidora|cocina)/.test(t)) return false
+    if (/\bcuaj/.test(t)) return minutos(t) >= 1
+    const huevo = t.search(HUEVO)
+    if (huevo >= 0) return minutos(t.slice(huevo)) >= 1
+    return (pan || !/\b(calienta|cocina|hornea|tuesta|dora|saltea|asa)\w* (el|la|los|las) (?!mezcla|preparacion|tazon|molde|taza)/.test(t)) && minutos(t) >= 1
+  })
+}
+
 /** Por qué no se vale la receta, o null si cumple. La IA propone; estas reglas deciden. */
 export function motivoRechazo(r: Receta, productos: Producto[]): string | null {
   const porClave = new Map(productos.map((p) => [normalizar(p.nombre), p]))
@@ -120,11 +140,21 @@ export function motivoRechazo(r: Receta, productos: Producto[]): string | null {
     if (grupo === 'hogar') return `eso no se come: ${c}`
     grupos.push(grupo)
   }
-  if (!grupos.includes('proteina')) return 'sin proteína'
-  if (!grupos.includes('verdura')) return 'sin verdura'
+  const usados = [...r.ingredientes.map((i) => normalizar(i.producto)), ...compras]
+  const gelatina = usados.some((u) => /\bgelatinas?\b/.test(u))
+  // Pan, panqué, hot cakes… (clave "harina trigo", no "tortillas harina").
+  const pan = usados.some((u) => /^harina\b/.test(u)) && !usados.some((u) => SALADO.test(u))
+  // Son antojo, no comida completa.
+  if (!gelatina && !pan && !grupos.includes('proteina')) return 'sin proteína'
+  if (!pan && !grupos.includes('verdura')) return 'sin verdura'
   if (grupos.filter((g) => g === 'ocasional').length > 1) return 'más de una cosa de vez en cuando'
 
-  const cruda = [...r.ingredientes.map((i) => normalizar(i.producto)), ...compras].find((c) => !bienCocida(c, r.pasos))
+  const conHuevo = usados.some((u) => HUEVO.test(u))
+  if (usados.some((u) => DULCE.test(u)) && (usados.some((u) => SALADO.test(u)) || (conHuevo && (gelatina || /\brevuelt/.test(sinAcentos([r.nombre, ...r.pasos].join(' ')))))))
+    return 'mezcla dulce con salado'
+  if (gelatina && !r.pasos.some((p) => /refri/i.test(p) && (/toda la noche/i.test(p) || Number(/(\d+)[^.;]*?\bh(oras?)?\b/i.exec(p)?.[1]) >= 2))) return 'gelatina sin tiempo para cuajar'
+
+  const cruda = usados.find((c) => !bienCocida(c, r.pasos))
   if (cruda) return `carne mal cocida: ${cruda}`
 
   let resto = ` ${normalizar([r.nombre, ...r.pasos].join(' '))} `
@@ -136,6 +166,7 @@ export function motivoRechazo(r: Receta, productos: Producto[]): string | null {
     if (p.hay || compras.some((c) => ` ${c} `.includes(` ${clave} `))) resto = resto.replaceAll(` ${clave} `, ' | ')
     else if (resto.includes(` ${clave} `)) return `menciona algo que no hay: ${p.nombre}`
   }
+  if (conHuevo && !huevoCocido(r.pasos, pan)) return 'huevo sin cocer'
   return null
 }
 
@@ -150,20 +181,23 @@ ${
     ? '- "faltan": siempre []. La persona no va a salir a comprar: no menciones nada que no esté en "hay".'
     : '- "faltan": de 1 a 5 cosas que NO están en "hay" y habría que comprar; NUNCA vacío, aunque alcance con lo que hay: agrega algo fresco que la mejore. Lo que no esté en "hay" va aquí, no en "ingredientes". Van con nombre corto y sin cantidad en "producto" ("Aguacate"). Cosas frescas, baratas y fáciles de hallar en un súper de México. La persona quiere salir de lo mismo: propón platillos antojables y variados, aprovechando lo que ya hay cuando quede bien.\n- Todo lo que usen los pasos debe estar en "ingredientes" o en "faltan".'
 }
-- Cada receta lleva al menos una proteína y al menos una verdura. La fruta cuenta como verdura solo en desayunos o colaciones.
+- Cada receta lleva al menos una proteína y al menos una verdura (la gelatina, solo fruta; el pan o panqué, ninguna).
+- Si hay harina, o la pide el antojo, una de las 3 primeras recetas es algo horneado de verdad con lo que haya (harina, huevo, leche, azúcar, vainilla, polvo para hornear, avena, fruta): panqué de plátano, muffins de avena y manzana, bisquets, pan dulce o panqué en taza. Si el antojo es dulce o pan, al menos 3 de las 5. Lleva cantidades en tazas y cucharadas que de verdad den una masa, y va en un molde: en el horno freidora, a 160-170 °C por 20-30 min; en taza al microondas, 1 a 2 min. Di cómo saber que ya está: "al picarlo con un palillo sale limpio". La fruta cuenta como verdura solo en desayunos o colaciones.
 - Máximo un producto del grupo "ocasional" por receta, y mejor ninguno.
 - Usa las porciones indicadas. Escribe las cantidades en medidas de casa (piezas, tazas, cucharadas, palmas, puños), sin calorías ni gramos.
 - Si hay "antojo", las 5 recetas lo cumplen de verdad: si pide dulce, son dulces; si pide un producto, las 5 lo llevan como protagonista, preparado de 5 formas distintas. ${
   modo === 'casa' ? 'Si ese producto no está en "hay", usa lo más parecido que sí haya.' : 'Si ese producto no está en "hay", va en "faltan" de las 5, y no lo cambies por otra proteína que ya haya.'
 } Dale una versión más completa: por ejemplo, a una sopa instantánea agrégale huevo y verdura y usa medio sobre. No regañes.
-- Que las combinaciones sepan bien y sean comida normal. No fuerces ingredientes raros.
-- Máximo 30 minutos. De 3 a 6 pasos cortos, de "tú", con temperatura en °C y minutos.
+- Que las combinaciones sepan bien y sean comida normal. No fuerces ingredientes raros ni juntes cosas solo porque las hay.
+- No mezcles dulce con salado: gelatina, mermelada, chocolate o galletas nunca van con huevo revuelto, verduras, carnes, embutidos, salsas ni sopas.
+- La gelatina es solo postre: con fruta, y si acaso leche, crema o yogur. No necesita proteína. Se disuelve en agua caliente y se refrigera al menos 4 horas; dilo en los pasos (esas horas no cuentan en "minutos"). Ya servida, nunca va al microondas ni al horno.
+- Máximo 30 minutos; si es algo horneado con harina, 45. De 3 a 6 pasos cortos, de "tú", con temperatura en °C y minutos.
 
 - En el microondas indica minutos, nunca °C; uno o dos huevos batidos tardan de 1 a 3 min en total, revolviendo a la mitad. Las cantidades no se contradicen: "medio sobre", no "1 sobre (media porción)".
 
 - "foto": en inglés, de 10 a 25 palabras, cómo se ve el platillo ya servido, para generar su foto. Di la forma del platillo y si va en plato o tazón, y nombra solo comida que sí lleva: "Bowl of instant ramen soup with scrambled egg and mixed vegetables".
 
-Seguridad: toda carne cruda se corta en tiras o cubos ANTES de hornearla, y se cocina SIEMPRE en el horno, nunca en el microondas, tampoco en sopas: primero se hornea y luego se agrega. El paso que la hornea la nombra y dice temperatura y minutos totales: "Hornea las tiras de pollo a 190 °C por 12-15 min, volteando a la mitad", nunca solo "Hornea las tiras" ni "Hornea 12 min". Mínimo 180 °C y 12 min; pescado y camarón, 8 min. En el microondas el huevo siempre va batido, nunca con cascarón ni entero. Nada de metal ni aluminio en el microondas.
+Seguridad: toda carne cruda se corta en tiras o cubos ANTES de hornearla, y se cocina SIEMPRE en el horno, nunca en el microondas, tampoco en sopas: primero se hornea y luego se agrega. El paso que la hornea la nombra y dice temperatura y minutos totales: "Hornea las tiras de pollo a 190 °C por 12-15 min, volteando a la mitad", nunca solo "Hornea las tiras" ni "Hornea 12 min". Mínimo 180 °C y 12 min; pescado y camarón, 8 min. El huevo siempre se cocina hasta que cuaje por completo, sin partes líquidas, y el paso que lo cocina lo nombra y dice los minutos. En el microondas siempre va batido, nunca con cascarón ni entero. Nada de metal ni aluminio en el microondas.
 
 Responde SOLO con JSON: {"recetas": [{"nombre": string, "minutos": entero, "aparato": "horno" | "microondas" | "ambos" | "ninguno", "faltan": [{"producto": string, "cantidad": string}], "ingredientes": [{"producto": string, "cantidad": string}], "pasos": [string], "foto": string}]}`
 
