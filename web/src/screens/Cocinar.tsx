@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import * as api from '../api'
-import { DeleteButton, intentar, Spinner } from '../components'
+import { intentar, Spinner } from '../components'
 import { dibujo, repartir } from '../lib'
-import { agregarProducto, borrarReceta, guardarReceta } from '../store'
+import { agregarProducto, guardarReceta } from '../store'
 import type { Modo, Producto, Receta, Todo } from '../types'
 
 const APARATO = { horno: 'Horno freidora', microondas: 'Microondas', ambos: 'Horno y microondas', ninguno: 'Sin cocinar' }
@@ -38,7 +38,7 @@ function Accion({ texto, exito, hacer }: { texto: string; exito: string; hacer: 
   )
 }
 
-function Tarjeta({ r, productos, children }: { r: Receta; productos: Producto[]; children: React.ReactNode }) {
+export function Tarjeta({ r, productos, children }: { r: Receta; productos: Producto[]; children: React.ReactNode }) {
   const { tienes, faltan } = repartir(r, productos)
   const porAgregar = faltan.filter((i) => !i.enLista)
   const principales = [...tienes, ...faltan].filter((i) => i.enLista?.grupo !== 'extra')
@@ -179,18 +179,6 @@ export function Cocinar({ datos }: { datos: Todo }) {
           ))}
         </div>
       )}
-
-      <section className="grupo" aria-label="Guardadas">
-        <h2>Guardadas {datos.recetas.length}</h2>
-        {datos.recetas.length === 0 && <p className="tenue">Las recetas que guardes se ven aquí, también sin internet.</p>}
-        <div className="recetas">
-          {datos.recetas.map((r) => (
-            <Tarjeta key={r.id} r={r} productos={datos.productos}>
-              <DeleteButton title={r.nombre} onConfirm={() => void intentar(borrarReceta(r.id), 'Receta borrada')} />
-            </Tarjeta>
-          ))}
-        </div>
-      </section>
     </>
   )
 }

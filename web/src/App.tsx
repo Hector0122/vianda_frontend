@@ -4,6 +4,7 @@ import { useLlave } from './llave'
 import { enlace, useRuta, type Ruta } from './router'
 import { Cocinar } from './screens/Cocinar'
 import { Despensa } from './screens/Despensa'
+import { Guardadas } from './screens/Guardadas'
 import { Llave } from './screens/Llave'
 import { Perfil } from './screens/Perfil'
 import { refrescar, useEstado } from './store'
@@ -11,6 +12,7 @@ import { refrescar, useEstado } from './store'
 const TABS: { ruta: Ruta; label: string; icon: string }[] = [
   { ruta: '/', label: 'Despensa', icon: '🧺' },
   { ruta: '/cocinar', label: 'Cocinar', icon: '🍳' },
+  { ruta: '/guardadas', label: 'Guardadas', icon: '📖' },
   { ruta: '/perfil', label: 'Mi plato', icon: '🍽️' },
 ]
 
@@ -45,6 +47,8 @@ export function App() {
           sinSenal ? null : <Spinner label="Cargando…" />
         ) : ruta === '/cocinar' ? (
           <Cocinar datos={datos} />
+        ) : ruta === '/guardadas' ? (
+          <Guardadas datos={datos} />
         ) : ruta === '/perfil' ? (
           <Perfil datos={datos} />
         ) : (
