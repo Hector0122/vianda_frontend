@@ -9,6 +9,7 @@ Qué cocinar con lo que hay en casa, usando solo horno freidora y microondas. PW
 - **Cocinar**: "Con lo que tengo" (sin comprar nada) o "Ir de compras" (pueden faltar hasta 5 cosas). Groq propone y el
   Worker descarta lo que rompe las reglas (`worker/src/recetas.ts`): proteína y verdura siempre, máximo una cosa "de vez en
   cuando", y carne cruda solo al horno y con tiempo suficiente.
+- **Guardadas**: las recetas que guardaste, también sin señal.
 - **Mi plato**: peso, altura, edad, actividad y objetivo → porciones en palmas y puños (`worker/src/porciones.ts`).
   A Groq solo van las porciones.
 
