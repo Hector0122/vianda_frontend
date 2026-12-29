@@ -55,11 +55,30 @@ describe('reglas de una receta', () => {
     [['Hornea las tiras de pollo a 190 °C por 8-12 min.'], false],
     [['Hornea las tiras de pollo a 190 °C.'], false],
     [['Hornea las tiras de pollo a 150 °C por 20 min.'], false],
+    // "las tiras", si antes se dijo que son del pollo
+    [['Corta la pechuga en tiras.', 'Hornea las tiras a 190°C por 12\u201115 min, volteando a la mitad.'], true], // real
+    [['Corta la pechuga en tiras, úntalas con aceite y sal.', 'Precalienta el horno a 190°C y hornea las tiras 12\u201115 minutos.'], true], // real
+    [['Corta la pechuga de pollo en cubos de 2 cm y mézclalos con sal.', 'Hornea los cubos en la freidora a 190 °C por 12 min.'], true],
+    [['Corta la pechuga en tiras.', 'Hornea las tiras a 190 °C por 8-12 min.'], false],
+    [['Corta la pechuga en tiras.', 'Hornea las tiras a 150 °C por 15 min.'], false],
+    [['Corta la pechuga en tiras.', 'Hornea las tiras a 190 °C por 5 min y el bolillo 15 min.'], false],
+    [['Corta la pechuga en tiras.', 'Hornea los cubos a 190 °C por 15 min.'], false],
+    [['Corta la pechuga en tiras.', 'Hornea las tiras de tortilla a 190 °C por 15 min.'], false],
+    [['Corta la pechuga en tiras.', 'Corta la zanahoria en tiras.', 'Hornea las tiras a 190 °C por 15 min.'], false],
+    [['Corta la pechuga en tiras y la papa en cubos.', 'Hornea los cubos a 190 °C por 15 min.'], false],
+    [['Mezcla el pollo con papas en cubos.', 'Hornea los cubos a 190 °C por 15 min.'], false],
+    [['Corta la pechuga en tiras.', 'Saca las tiras de papa.', 'Hornea las tiras a 190 °C por 15 min.'], false],
+    [['Hornea las tiras a 190 °C por 15 min.', 'Corta la pechuga en tiras.'], false],
+    [['Corta la pechuga en tiras.', 'Cocina las tiras en el microondas 15 min a 190 °C.'], false],
     [['Cocina el pollo en el microondas 15 min.', 'Hornea el bolillo a 180 °C por 15 min.'], false],
   ] as [string[], boolean][])('pollo: %j → %j', (pasos, vale) => {
     const m = motivo(['Pechuga de pollo', 'Lechuga'], { pasos })
     if (vale) expect(m).toBeNull()
     else expect(m).toMatch(/mal cocida/)
+  })
+  it('con pollo y pescado en tiras, "las tiras" no basta para ninguno', () => {
+    const pasos = ['Corta la pechuga en tiras.', 'Corta el pescado en tiras.', 'Hornea las tiras a 190 °C por 15 min.']
+    expect(motivo(['Pechuga de pollo', 'Lechuga'], { faltan: faltan('Pescado'), pasos })).toMatch(/mal cocida/)
   })
   it('también cuida la carne que manda comprar; lo ya cocido no necesita horno', () => {
     const micro = { pasos: ['Calienta en el microondas 3 min.'] }

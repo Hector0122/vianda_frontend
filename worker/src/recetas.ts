@@ -59,7 +59,28 @@ const RAPIDA = /\b(pescado|filete|tilapia|salmon|camaron(es)?|tocino)\b/
 const DELGADA = /\b(tiras?|tiritas|cubos?|cubitos|trozos?|trocitos|fajitas?|delgad[oa]s?|aplanad[oa]s?|milanesas?|bistec|molida)\b/
 const carnes = (s: string) => [...s.matchAll(CARNE)].map((m) => m[1])
 
-/** La carne cruda va al horno a 180 °C o más, en un paso que la nombre: 12 min si antes se cortó, 25 entera. Ante la duda, se descarta. */
+const PIEZA = 'tiras|tiritas|cubos|cubitos|trozos|trocitos|fajitas'
+const sinAcentos = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+
+/**
+ * "Corta la pechuga en tiras" y, en otro paso, "Hornea las tiras … 12 min": los minutos de esas tiras, o null.
+ * Si otra cosa también va en tiras no se sabe cuáles son, y no cuenta.
+ */
+function minutosDePiezas(paso: string, previos: string, esSuya: (texto: string) => boolean): number | null {
+  const horneado = new RegExp(`\\bhorne\\w* (?:las|los) (${PIEZA})(?=\\s*(?:[,(\\d]|(?:a|en|por|durante) ))(.*)`).exec(sinAcentos(paso))
+  if (!horneado) return null
+  const [, pieza, resto] = horneado
+  const antes = sinAcentos(previos)
+  const cortes = antes.split(/[.;,]| y /).filter((f) => new RegExp(`\\ben ${pieza}\\b`).test(f))
+  // Entre la carne y "en tiras" no cabe otra comida: "pollo con papas en cubos" no dice qué son los cubos.
+  const deCarne = cortes.filter((f) => new RegExp(`^\\W*(?:\\w+ )?(?:el |la |los |las )?(?:\\w+)(?: de \\w+)?(?: crud[oa]s?)? en ${pieza}\\b`).test(f) && esSuya(f))
+  if (!cortes.length || deCarne.length < cortes.length) return null
+  for (const [, otra] of `${antes} ${sinAcentos(paso)}`.matchAll(new RegExp(`\\b${pieza}(?: \\w+)? de (\\w+)`, 'g'))) if (!/^\d/.test(otra) && !esSuya(otra)) return null
+  const minutos = /(\d+)(?:\s*(?:\p{Pd}|a|o)\s*\d+)?\s*min/u.exec(resto)
+  return minutos && Number(minutos[1])
+}
+
+/** La carne cruda va al horno a 180 °C o más, en un paso que la nombre (o a sus tiras o cubos): 12 min si antes se cortó, 25 entera. Ante la duda, se descarta. */
 function bienCocida(clave: string, pasos: string[]): boolean {
   const suyas = carnes(clave)
   if (!suyas.length || YA_COCIDA.test(clave)) return true
@@ -71,8 +92,9 @@ function bienCocida(clave: string, pasos: string[]): boolean {
   return (
     caliente &&
     pasos.some((p, i) => {
-      if (!/\b(horn|freidora)/.test(normalizar(p)) || !esSuya(p)) return false
       const previos = pasos.slice(0, i).join('. ')
+      if (!esSuya(p)) return (minutosDePiezas(p, previos, esSuya) ?? 0) >= minimo(previos)
+      if (!/\b(horn|freidora)/.test(normalizar(p))) return false
       // De "12-15 min" cuenta el 12.
       const minutos = [...p.matchAll(/(\d+)(?:\s*(?:\p{Pd}|a|o)\s*\d+)?\s*min/giu)]
       return minutos.some((m) => Number(m[1]) >= minimo(`${previos}. ${p.slice(0, m.index)}`))
