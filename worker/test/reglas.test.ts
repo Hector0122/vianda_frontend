@@ -35,6 +35,37 @@ describe('reglas de una receta', () => {
   it('lo que pide comprar cuenta como verdura; "cebolla" no se confunde con "olla"', () => {
     expect(motivo(['Huevo', 'Bolillo'], { comprar: 'Cebolla', pasos: ['Pica la cebolla.'] })).toBeNull()
   })
+  it('la receta real de Groq con pollo crudo al microondas se rechaza', () => {
+    const pasos = [
+      'Coloca el agua y el sobre de Maruchan en un recipiente apto para microondas.',
+      'Añade los cubitos de pechuga y la lata de verduras.',
+      'Cocina 3 min a 100 °C, revuelve y cocina 2 min más hasta que el pollo esté cocido.',
+    ]
+    expect(motivo(['Maruchan', 'Pechuga de pollo', 'Lechuga'], { aparato: 'microondas', pasos })).toMatch(/mal cocida/)
+  })
+  it.each([
+    [['Hornea las tiras de pollo a 190 °C por 12-15 min.'], true],
+    [['Corta la pechuga en tiras finas.', 'Hornea el pollo a 190 °C, 12 min, volteando a los 6 min.'], true],
+    [['Hornea la pechuga entera a 190 °C por 25 min.'], true],
+    [['Precalienta el horno a 190 °C.', 'Unta la pechuga con aceite y sal, hornea 12\u201115 min volteando a la mitad; corta en tiras.'], false], // real: entera
+    [['Corta la lechuga en tiras.', 'Hornea el pollo a 190 °C por 12 min.'], false],
+    [['Precalienta el horno a 190 °C.', 'Pon las tiras de pechuga en la bandeja y hornea 12\u201115 min, volteando.'], true], // la otra receta real
+    [['Hornea los cubos de pollo a 190 °C, 12 minutos.'], true],
+    [['Hornea las tiras de pollo a 190 °C por 8-12 min.'], false],
+    [['Hornea las tiras de pollo a 190 °C.'], false],
+    [['Hornea las tiras de pollo a 150 °C por 20 min.'], false],
+    [['Cocina el pollo en el microondas 15 min.', 'Hornea el bolillo a 180 °C por 15 min.'], false],
+  ] as [string[], boolean][])('pollo: %j → %j', (pasos, vale) => {
+    const m = motivo(['Pechuga de pollo', 'Lechuga'], { pasos })
+    if (vale) expect(m).toBeNull()
+    else expect(m).toMatch(/mal cocida/)
+  })
+  it('también cuida la carne que manda comprar; lo ya cocido no necesita horno', () => {
+    const micro = { pasos: ['Calienta en el microondas 3 min.'] }
+    expect(motivo(['Huevo', 'Lechuga'], { comprar: 'Camarones', ...micro })).toMatch(/mal cocida/)
+    expect(motivo(['Huevo', 'Lechuga'], { comprar: 'Camarones', pasos: ['Hornea los camarones a 190 °C por 8 min.'] })).toBeNull()
+    expect(motivo(['Huevo', 'Lechuga'], { comprar: 'Pollo rostizado', ...micro })).toBeNull()
+  })
   it('descarta formas rotas', () => {
     expect(leerReceta(receta(['Huevo']))).toEqual(receta(['Huevo']))
     for (const mala of [null, 'x', {}, receta([]), receta(['Huevo'], { minutos: 0 }), receta(['Huevo'], { aparato: 'estufa' as never }), receta(['Huevo'], { pasos: [''] })])
