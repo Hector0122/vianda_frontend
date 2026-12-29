@@ -35,6 +35,33 @@ export function leerReceta(v: unknown): Receta | null {
 
 const NO_TENGO = /\b(estufa|sarten|olla|hornilla|comal|licuadora|vaporera)\b/
 
+const CARNE = /\b(pollo|pechuga|muslo|pierna|alita|milanesa|carne|molida|bistec|arrachera|res|cerdo|puerco|chuleta|costilla|pavo|higado|hamburguesa|chorizo|tocino|pescado|filete|tilapia|salmon|camaron)(?:e?s)?\b/g
+const YA_COCIDA = /\b(rostizad[oa]|cocid[oa]|enlatad[oa]|lata|consome|caldo|sopa|maruchan)\b/
+const RAPIDA = /\b(pescado|filete|tilapia|salmon|camaron(es)?|tocino)\b/
+const DELGADA = /\b(tiras?|tiritas|cubos?|cubitos|trozos?|trocitos|fajitas?|delgad[oa]s?|aplanad[oa]s?|milanesas?|bistec|molida)\b/
+const carnes = (s: string) => [...s.matchAll(CARNE)].map((m) => m[1])
+
+/** La carne cruda va al horno a 180 °C o más, en un paso que la nombre: 12 min si antes se cortó, 25 entera. Ante la duda, se descarta. */
+function bienCocida(clave: string, pasos: string[]): boolean {
+  const suyas = carnes(clave)
+  if (!suyas.length || YA_COCIDA.test(clave)) return true
+  const esSuya = (texto: string) => carnes(normalizar(texto)).some((c) => suyas.includes(c))
+  // Solo cuenta lo que se dice antes del tiempo: "hornea 12 min y corta en tiras" es una pieza entera.
+  const cortada = (antes: string) => DELGADA.test(clave) || antes.split(/[.;]/).some((frase) => esSuya(frase) && DELGADA.test(normalizar(frase)))
+  const minimo = (antes: string) => (RAPIDA.test(clave) ? 8 : cortada(antes) ? 12 : 25)
+  const caliente = pasos.some((p) => [...p.matchAll(/(\d{3})\s*°/g)].some((m) => Number(m[1]) >= 180))
+  return (
+    caliente &&
+    pasos.some((p, i) => {
+      if (!/\b(horn|freidora)/.test(normalizar(p)) || !esSuya(p)) return false
+      const previos = pasos.slice(0, i).join('. ')
+      // De "12-15 min" cuenta el 12.
+      const minutos = [...p.matchAll(/(\d+)(?:\s*(?:\p{Pd}|a|o)\s*\d+)?\s*min/giu)]
+      return minutos.some((m) => Number(m[1]) >= minimo(`${previos}. ${p.slice(0, m.index)}`))
+    })
+  )
+}
+
 /** Por qué no se vale la receta, o null si cumple. La IA propone; estas reglas deciden. */
 export function motivoRechazo(r: Receta, productos: Producto[]): string | null {
   const porClave = new Map(productos.map((p) => [normalizar(p.nombre), p]))
@@ -52,6 +79,9 @@ export function motivoRechazo(r: Receta, productos: Producto[]): string | null {
   if (!grupos.includes('proteina')) return 'sin proteína'
   if (!grupos.includes('verdura')) return 'sin verdura'
   if (grupos.filter((g) => g === 'ocasional').length > 1) return 'más de una cosa de vez en cuando'
+
+  const cruda = [...r.ingredientes.map((i) => normalizar(i.producto)), compra || ''].find((c) => !bienCocida(c, r.pasos))
+  if (cruda) return `carne mal cocida: ${cruda}`
 
   let resto = ` ${normalizar([r.nombre, ...r.pasos].join(' '))} `
   if (NO_TENGO.test(resto)) return 'pide un aparato que no hay'
@@ -74,11 +104,13 @@ Reglas:
 - Máximo un producto del grupo "ocasional" por receta, y mejor ninguno.
 - Cuatro recetas con "comprar": null. La quinta pide comprar una sola cosa fresca y barata que la mejore mucho. Si en "hay" falta proteína o verdura, todas piden comprarla.
 - Usa las porciones indicadas. Escribe las cantidades en medidas de casa (piezas, tazas, cucharadas, palmas, puños), sin calorías ni gramos.
-- Si hay "antojo", hazle caso y dale una versión más completa: por ejemplo, a una sopa instantánea agrégale huevo y verdura y usa medio sobre. No regañes.
+- Si hay "antojo", al menos 4 de las 5 recetas lo cumplen de verdad (si pide dulce, son dulces; si pide un producto que hay, lo llevan). Dale una versión más completa: por ejemplo, a una sopa instantánea agrégale huevo y verdura y usa medio sobre. No regañes.
 - Que las combinaciones sepan bien y sean comida normal. No fuerces ingredientes raros.
 - Máximo 30 minutos. De 3 a 6 pasos cortos, de "tú", con temperatura en °C y minutos.
 
-Seguridad: el pollo crudo va en tiras o piezas delgadas al horno, 190 °C, 12-15 min, volteando a la mitad. En el microondas el huevo siempre va batido, nunca con cascarón ni entero. Nada de metal ni aluminio en el microondas.
+- En el microondas indica minutos, nunca °C; uno o dos huevos batidos tardan de 1 a 3 min en total, revolviendo a la mitad. Las cantidades no se contradicen: "medio sobre", no "1 sobre (media porción)".
+
+Seguridad: toda carne cruda se corta en tiras o cubos ANTES de hornearla, y se cocina SIEMPRE en el horno, nunca en el microondas, tampoco en sopas: primero se hornea y luego se agrega. El paso que la hornea la nombra y dice temperatura y minutos totales: "Hornea las tiras de pollo a 190 °C por 12-15 min, volteando a la mitad". Mínimo 180 °C y 12 min; pescado y camarón, 8 min. En el microondas el huevo siempre va batido, nunca con cascarón ni entero. Nada de metal ni aluminio en el microondas.
 
 Responde SOLO con JSON: {"recetas": [{"nombre": string, "minutos": entero, "aparato": "horno" | "microondas" | "ambos" | "ninguno", "ingredientes": [{"producto": string, "cantidad": string}], "comprar": string | null, "pasos": [string]}]}`
 
