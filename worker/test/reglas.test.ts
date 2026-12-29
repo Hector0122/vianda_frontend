@@ -1,0 +1,76 @@
+import { porciones, type Perfil } from '../src/porciones'
+import { adivinarGrupo, normalizar, type Producto } from '../src/productos'
+import { leerReceta, motivoRechazo, type Receta } from '../src/recetas'
+
+const P = (nombre: string, grupo: Producto['grupo'], hay = true): Producto => ({ id: nombre, nombre, grupo, hay })
+const despensa = [
+  P('Huevo', 'proteina'), P('Pechuga de pollo', 'proteina'), P('Lechuga', 'verdura'), P('Plátano', 'verdura'), P('Bolillo', 'energia'),
+  P('Crema cacahuate', 'extra'), P('Jamón', 'ocasional'), P('Maruchan', 'ocasional'), P('Jabón zote', 'hogar'),
+  P('Crema', 'extra', false), P('Salsa verde', 'extra', false),
+]
+const receta = (productos: string[], extra: Partial<Receta> = {}): Receta => ({
+  nombre: 'Plato', minutos: 15, aparato: 'horno', comprar: null, pasos: ['Hornea a 180 °C por 5 min.'],
+  ingredientes: productos.map((producto) => ({ producto, cantidad: '1' })), ...extra,
+})
+const motivo = (productos: string[], extra?: Partial<Receta>) => motivoRechazo(receta(productos, extra), despensa)
+
+describe('reglas de una receta', () => {
+  it('acepta proteína + verdura con lo que hay, aunque la IA escriba sin acento o con "de"', () => {
+    expect(motivo(['Huevo', 'Lechuga', 'Bolillo'])).toBeNull()
+    expect(motivo(['Huevo', 'platano', 'Crema de cacahuate'], { pasos: ['Unta la crema de cacahuate.'] })).toBeNull()
+  })
+  it.each([
+    [['Huevo', 'Lechuga', 'Salsa verde'], {}, /no hay: Salsa verde/],
+    [['Huevo', 'Lechuga', 'Caviar'], {}, /no hay: Caviar/],
+    [['Huevo', 'Lechuga', 'Jabón zote'], {}, /no hay: Jabón/],
+    [['Bolillo', 'Lechuga'], {}, /sin proteína/],
+    [['Huevo', 'Bolillo'], {}, /sin verdura/],
+    [['Huevo', 'Lechuga', 'Jamón', 'Maruchan'], {}, /de vez en cuando/],
+    [['Huevo', 'Lechuga'], { comprar: 'Bolillo' }, /ya hay/],
+    [['Huevo', 'Lechuga'], { pasos: ['Fríe en un sartén.'] }, /aparato/],
+    [['Huevo', 'Lechuga'], { pasos: ['Sirve con crema y listo.'] }, /menciona algo que no hay: Crema/],
+  ] as [string[], Partial<Receta>, RegExp][])('rechaza %j %j', (productos, extra, esperado) => {
+    expect(motivo(productos, extra)).toMatch(esperado)
+  })
+  it('lo que pide comprar cuenta como verdura; "cebolla" no se confunde con "olla"', () => {
+    expect(motivo(['Huevo', 'Bolillo'], { comprar: 'Cebolla', pasos: ['Pica la cebolla.'] })).toBeNull()
+  })
+  it('descarta formas rotas', () => {
+    expect(leerReceta(receta(['Huevo']))).toEqual(receta(['Huevo']))
+    for (const mala of [null, 'x', {}, receta([]), receta(['Huevo'], { minutos: 0 }), receta(['Huevo'], { aparato: 'estufa' as never }), receta(['Huevo'], { pasos: [''] })])
+      expect(leerReceta(mala)).toBeNull()
+  })
+})
+
+it('propone el grupo de un producto nuevo', () => {
+  expect(['Jitomate', 'Yogur natural', 'Avena', 'Salsa de tomate', 'Coca', 'Papel higiénico', 'Cosa rara'].map(adivinarGrupo)).toEqual([
+    'verdura', 'proteina', 'energia', 'extra', 'ocasional', 'hogar', 'extra',
+  ])
+  expect(normalizar('  Crema de  Cacahuate ')).toBe('crema cacahuate')
+})
+
+describe('porciones', () => {
+  const base: Perfil = { peso: 75, altura: 175, edad: 30, actividad: 'media', objetivo: 'mejor' }
+  it('sin perfil, una palma y un puño', () => expect(porciones(null)).toEqual({ palmas: 1, punos: 1 }))
+  it('75 kg: 90 g de proteína al día = 1 palma por comida', () => {
+    // basal 750+1093.75-150-78 = 1615.75; ×1.6 = 2585; 30 % / 4 / 3 / 45 = 1.44 → 1.5
+    expect(porciones(base)).toEqual({ palmas: 1, punos: 1.5 })
+  })
+  it('músculo sube proteína; bajar recorta energía pero no proteína', () => {
+    expect(porciones({ ...base, objetivo: 'musculo' })).toEqual({ palmas: 1.5, punos: 1.5 })
+    expect(porciones({ ...base, objetivo: 'bajar' })).toEqual({ palmas: 1.5, punos: 1 })
+  })
+  it('con peso muy bajo ignora "bajar"', () => {
+    const flaco = { ...base, peso: 50 }
+    expect(porciones({ ...flaco, objetivo: 'bajar' })).toEqual(porciones(flaco))
+  })
+  it('siempre dentro de topes razonables', () => {
+    for (const peso of [35, 300]) for (const altura of [130, 220]) for (const objetivo of ['bajar', 'musculo'] as const) {
+      const r = porciones({ ...base, peso, altura, objetivo })
+      expect(r.palmas).toBeGreaterThanOrEqual(1)
+      expect(r.palmas).toBeLessThanOrEqual(2)
+      expect(r.punos).toBeGreaterThanOrEqual(0.5)
+      expect(r.punos).toBeLessThanOrEqual(2.5)
+    }
+  })
+})
