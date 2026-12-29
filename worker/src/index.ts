@@ -2,6 +2,7 @@
 // personal (secreto SYNC_TOKEN). Errores: `{ error }`.
 import { isAuthorized } from './auth'
 import { HttpError, type Env } from './env'
+import { foto } from './foto'
 import { ACTIVIDADES, OBJETIVOS, porciones, type Perfil } from './porciones'
 import { agregarProducto, cambiarProducto, GRUPOS, listarProductos, normalizar, type Grupo } from './productos'
 import { cocinar, leerReceta, MODOS, type Modo } from './recetas'
@@ -89,6 +90,12 @@ async function route(req: Request, env: Env, path: string): Promise<Response> {
     if (antojo !== undefined && (typeof antojo !== 'string' || antojo.length > 100)) throw bad('antojo debe ser texto de hasta 100 caracteres')
     if (!MODOS.includes(modo as Modo)) throw bad(`modo debe ser uno de: ${MODOS.join(', ')}`)
     return json({ recetas: await cocinar(env, modo as Modo, await listarProductos(env.DB), porciones(await perfilGuardado(env.DB)), antojo?.trim() || null) })
+  }
+
+  if (method === 'GET' && path === '/api/foto') {
+    const platillo = new URL(req.url).searchParams.get('platillo')?.trim()
+    if (!platillo || platillo.length > 500) throw bad('platillo debe ser texto de hasta 500 caracteres')
+    return foto(env, platillo)
   }
 
   if (method === 'POST' && path === '/api/recetas') {

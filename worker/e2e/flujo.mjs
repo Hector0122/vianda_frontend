@@ -1,5 +1,5 @@
 // E2E sin dependencias: Chrome (por CDP) → PWA compilada → `wrangler dev` con D1 local temporal.
-// Solo Groq es falso. Uso: pnpm e2e  (CHROME=/ruta si no es google-chrome; FOTOS=dir guarda capturas)
+// Solo Groq y la IA de fotos son falsos. Uso: pnpm e2e  (CHROME=/ruta si no es google-chrome; FOTOS=dir guarda capturas)
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -31,11 +31,17 @@ const producto = async (nombre) => (await api('/todo')).productos.find((p) => p.
 
 const porciones = (productos) => productos.map((producto) => ({ producto, cantidad: '1 pieza' }))
 const receta = (nombre, productos, compras = []) => ({
-  nombre, minutos: 12, aparato: 'horno', pasos: ['Hornea a 180 °C por 8 min.'], ingredientes: porciones(productos), faltan: porciones(compras),
+  nombre, minutos: 12, aparato: 'horno', pasos: ['Hornea a 180 °C por 8 min.'], ingredientes: porciones(productos), faltan: porciones(compras), foto: `Plate of ${nombre}`,
 })
+const FOTO = 'R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=' // GIF de 1×1
+const fotosPedidas = []
 const groq = createServer(async (req, res) => {
   let cuerpo = ''
   for await (const d of req) cuerpo += d
+  if (req.url === '/foto') {
+    fotosPedidas.push(JSON.parse(cuerpo).prompt)
+    return res.end(JSON.stringify({ image: FOTO }))
+  }
   const recetas = cuerpo.includes('no va a salir a comprar')
     ? [receta('Torta de huevo', ['Huevo', 'Lechuga', 'Pan Bimbo']), receta('Inventada', ['Salmón', 'Lechuga'])]
     : [receta('Tostadas de atún', ['Atún', 'Lechuga', 'Mayonesa'], ['Aguacate', 'Tostadas'])]
@@ -47,7 +53,7 @@ try {
   const estado = ['--persist-to', join(tmp, 'd1')]
   const m = spawnSync('pnpm', ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'vianda', '--local', ...estado], { encoding: 'utf8', env: { ...process.env, CI: '1' } })
   assert.equal(m.status, 0, m.stdout + m.stderr)
-  const w = lanzar('pnpm', ['exec', 'wrangler', 'dev', '--port', String(PUERTO), ...estado, '--var', `SYNC_TOKEN:${LLAVE}`, '--var', 'GROQ_API_KEY:x', '--var', `GROQ_URL:http://127.0.0.1:${groq.address().port}`])
+  const w = lanzar('pnpm', ['exec', 'wrangler', 'dev', '--local', '--port', String(PUERTO), ...estado, '--var', `SYNC_TOKEN:${LLAVE}`, '--var', 'GROQ_API_KEY:x', '--var', `GROQ_URL:http://127.0.0.1:${groq.address().port}`, '--var', `FOTO_URL:http://127.0.0.1:${groq.address().port}/foto`])
   await hasta('wrangler dev', async () => (await api('/todo')).productos, 60_000).catch((e) => { throw new Error(`${e.message}\n${w.salida}`) })
 
   const chrome = lanzar(process.env.CHROME ?? 'google-chrome', ['--headless=new', '--disable-gpu', '--remote-debugging-port=0', `--user-data-dir=${join(tmp, 'chrome')}`, '--window-size=390,844', 'about:blank'])
@@ -172,6 +178,8 @@ try {
   await ver('Torta de huevo')
   assert.equal(await js(`document.body.innerText.includes('Inventada')`), false)
   await ver('Tienes todo')
+  await hasta('foto de la idea', () => js(`document.querySelector('.receta img.foto')?.naturalWidth > 0`))
+  assert.match(fotosPedidas[0], /Plate of Torta de huevo/)
   await foto('cocinar')
   await tocar('button', 'Ir de compras')
   await tocar('button', 'Dame ideas')
@@ -190,6 +198,8 @@ try {
   await cdp('Page.reload')
   await ver('Tostadas de atún')
   assert.equal(await js('location.pathname'), '/guardadas')
+  await hasta('foto de la guardada', () => js(`document.querySelector('.receta img.foto')?.naturalWidth > 0`))
+  assert.equal(fotosPedidas.length, 2, 'al recargar, la foto sale del navegador sin generar otra')
   await foto('guardadas')
   await tocar('button', 'Eliminar Tostadas de atún')
   await tocar('button', 'Confirmar: eliminar Tostadas de atún')

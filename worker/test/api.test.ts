@@ -1,4 +1,5 @@
 import { afterEach, vi } from 'vitest'
+import worker from '../src/index'
 import { createHarness, mockGroq, TOKEN } from './fakes'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -144,4 +145,35 @@ it('guardar una receta y quitarla', async () => {
   expect((await h.call('POST', '/recetas', { nombre: 'x' })).status).toBe(400)
   await h.call('DELETE', `/recetas/${body.id}`)
   expect((await h.call('GET', '/todo')).body.recetas).toEqual([])
+})
+
+describe('foto', () => {
+  const pedir = (AI: unknown, consulta = '?platillo=Bowl%20of%20soup', token = TOKEN) =>
+    worker.fetch(new Request(`https://vianda.test/api/foto${consulta}`, { headers: { authorization: `Bearer ${token}` } }), createHarness({ AI: AI as Ai }).env)
+
+  it('devuelve la imagen y deja que el navegador la conserve', async () => {
+    const run = vi.fn(async (_modelo: string, _entrada: { prompt: string }) => ({ image: btoa('jpeg') }))
+    const r = await pedir({ run })
+    expect(await r.text()).toBe('jpeg')
+    expect(r.headers.get('content-type')).toBe('image/jpeg')
+    expect(r.headers.get('cache-control')).toContain('private, max-age')
+    expect(run.mock.calls[0][1].prompt).toContain('Bowl of soup')
+  })
+
+  it('sin llave o sin platillo no gasta; si la IA falla, 502', async () => {
+    const run = vi.fn(async () => { throw new Error('se acabó lo gratis') })
+    expect((await pedir({ run }, undefined, 'x')).status).toBe(401)
+    for (const c of ['', '?platillo=', `?platillo=${'x'.repeat(501)}`]) expect((await pedir({ run }, c)).status).toBe(400)
+    expect(run).not.toHaveBeenCalled()
+    expect((await pedir({ run })).status).toBe(502)
+  })
+
+  it('la descripción se guarda con la receta; si viene mal, la receta no se pierde', async () => {
+    const h = createHarness()
+    expect((await h.call('POST', '/recetas', { ...buena('A'), foto: 'Egg salad' })).body.foto).toBe('Egg salad')
+    expect((await h.call('GET', '/todo')).body.recetas[0].foto).toBe('Egg salad')
+    const r = await h.call('POST', '/recetas', { ...buena('B'), foto: 'x'.repeat(501) })
+    expect(r.status).toBe(201)
+    expect(r.body.foto).toBeUndefined()
+  })
 })

@@ -69,6 +69,7 @@ export function createHarness(env: Partial<Env> = {}) {
     ASSETS: { fetch: async () => new Response('<!doctype html>PWA', { headers: { 'content-type': 'text/html' } }) } as unknown as Fetcher,
     SYNC_TOKEN: TOKEN,
     GROQ_API_KEY: 'groq-key',
+    AI: {} as Ai,
     ...env,
   }
   const call = async (method: string, path: string, body?: unknown, token: string | null = TOKEN) => {

@@ -28,6 +28,8 @@ export interface Receta {
   ingredientes: { producto: string; cantidad: string }[]
   faltan: { producto: string; cantidad: string }[]
   pasos: string[]
+  /** Cómo se ve, en inglés, para generar la foto. Las recetas viejas no la traen. */
+  foto?: string
 }
 /** 'casa': solo con lo que hay. 'compras': pueden faltar cosas. */
 export type Modo = 'casa' | 'compras'

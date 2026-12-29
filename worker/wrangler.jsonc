@@ -13,6 +13,8 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  // Fotos de las recetas (src/foto.ts). No hay versión local: `pnpm dev` usa la de verdad y gasta de lo gratis del día.
+  "ai": { "binding": "AI", "remote": true },
   "d1_databases": [
     // database_id lo da `wrangler d1 create vianda` (ver README.md).
     { "binding": "DB", "database_name": "vianda", "database_id": "31ceae97-3a1b-47f3-8c80-437c409ebb8f", "migrations_dir": "migrations" }

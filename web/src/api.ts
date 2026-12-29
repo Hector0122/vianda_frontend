@@ -40,3 +40,19 @@ export const guardarPerfil = (perfil: Perfil) => request<{ perfil: Perfil; porci
 export const cocinar = (modo: Modo, antojo: string) => request<{ recetas: Receta[] }>('POST', '/cocinar', { modo, antojo })
 export const guardarReceta = (receta: Receta) => request<RecetaGuardada>('POST', '/recetas', receta)
 export const borrarReceta = (id: string) => request('DELETE', `/recetas/${id}`)
+
+const fotos = new Map<string, Promise<string>>()
+/** URL local de la foto del platillo. El navegador la conserva, también sin señal. */
+export function foto(platillo: string): Promise<string> {
+  let url = fotos.get(platillo)
+  if (!url) {
+    // Un <img> no puede mandar la llave.
+    url = fetch(`/api/foto?platillo=${encodeURIComponent(platillo)}`, { headers: { authorization: `Bearer ${leerLlave() ?? ''}` } }).then(async (r) => {
+      if (!r.ok) throw new ApiError(r.status, 'No salió la foto')
+      return URL.createObjectURL(await r.blob())
+    })
+    url.catch(() => fotos.delete(platillo)) // se intenta de nuevo la próxima vez que se vea
+    fotos.set(platillo, url)
+  }
+  return url
+}

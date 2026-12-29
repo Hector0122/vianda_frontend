@@ -9,6 +9,8 @@ Qué cocinar con lo que hay en casa, usando solo horno freidora y microondas. PW
 - **Cocinar**: "Con lo que tengo" (sin comprar nada) o "Ir de compras" (pueden faltar hasta 5 cosas). Groq propone y el
   Worker descarta lo que rompe las reglas (`worker/src/recetas.ts`): proteína y verdura siempre, máximo una cosa "de vez en
   cuando", y carne cruda solo al horno y con tiempo suficiente.
+- **Fotos**: cada receta trae una foto inventada por IA de cómo podría quedar (`worker/src/foto.ts`, Workers AI). Unos 58
+  neurons por foto y hay 10,000 gratis al día; si se acaban, se ven los dibujos.
 - **Guardadas**: las recetas que guardaste, también sin señal.
 - **Mi plato**: peso, altura, edad, actividad y objetivo → porciones en palmas y puños (`worker/src/porciones.ts`).
   A Groq solo van las porciones.
@@ -34,7 +36,7 @@ pnpm dev                         # http://localhost:8787, entra con la SYNC_TOKE
 ```sh
 cd web && pnpm test
 cd worker && pnpm typecheck && pnpm test
-cd worker && pnpm e2e            # Chrome real + Worker y D1 locales; solo Groq es falso
+cd worker && pnpm e2e            # Chrome real + Worker y D1 locales; solo Groq y las fotos son falsos
 ```
 
 ## Desplegar (desde worker/, con `wrangler login`)

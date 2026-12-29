@@ -121,6 +121,9 @@ summary { cursor: pointer; }
 .receta summary::-webkit-details-marker { display: none; }
 .receta summary > :not(.portada), .receta details > :not(summary) { margin-left: var(--space-md); margin-right: var(--space-md); }
 .portada { margin-bottom: var(--space-xs); padding: var(--space-md) 0 var(--space-sm); text-align: center; font-size: 2.8rem; line-height: 1.15; }
+.portada.foto, .portada.en-camino { height: 180px; }
+.portada.foto { display: block; width: 100%; padding: 0; object-fit: cover; }
+.portada.en-camino { display: grid; place-items: center; }
 .receta strong { font-size: 1.2rem; line-height: 1.15; }
 .faltan { color: var(--primary); font-weight: 600; }
 .abrir { color: var(--accent); font-weight: 700; padding: var(--space-xs) 0; }
