@@ -172,7 +172,8 @@ export function motivoRechazo(r: Receta, productos: Producto[]): string | null {
 
 const sistema = (modo: Modo) => `Eres quien cocina en casa de una persona en México que quiere comer mejor sin complicarse. Propón 5 recetas distintas para UNA persona.
 
-Equipo: SOLO un horno freidora de aire y un microondas. No hay estufa, sartén, olla, comal ni licuadora.
+Equipo: SOLO un horno freidora de aire chico, de 12 litros, y un microondas. No hay estufa, sartén, olla, comal ni licuadora. El refri es chico.
+Para el horno SOLO hay un molde redondo de 22 cm y 2 parrillas. No hay charola, refractario, molde de muffins ni de panqué. Lo que escurre, es chico o lleva masa va en el molde; lo demás, en la parrilla. Todo en una sola capa y en una sola tanda. En el microondas se usan tazas y platos hondos.
 
 Reglas:
 - "ingredientes": solo productos de la lista "hay", con el nombre exacto.
@@ -182,9 +183,9 @@ ${
     : '- "faltan": de 1 a 5 cosas que NO están en "hay" y habría que comprar; NUNCA vacío, aunque alcance con lo que hay: agrega algo fresco que la mejore. Lo que no esté en "hay" va aquí, no en "ingredientes". Van con nombre corto y sin cantidad en "producto" ("Aguacate"). Cosas frescas, baratas y fáciles de hallar en un súper de México. La persona quiere salir de lo mismo: propón platillos antojables y variados, aprovechando lo que ya hay cuando quede bien.\n- Todo lo que usen los pasos debe estar en "ingredientes" o en "faltan".'
 }
 - Cada receta lleva al menos una proteína y al menos una verdura (la gelatina, solo fruta; el pan o panqué, ninguna).
-- Si hay harina, o la pide el antojo, una de las 3 primeras recetas es algo horneado de verdad con lo que haya (harina, huevo, leche, azúcar, vainilla, polvo para hornear, avena, fruta): panqué de plátano, muffins de avena y manzana, bisquets, pan dulce o panqué en taza. Si el antojo es dulce o pan, al menos 3 de las 5. Lleva cantidades en tazas y cucharadas que de verdad den una masa, y va en un molde: en el horno freidora, a 160-170 °C por 20-30 min; en taza al microondas, 1 a 2 min. Di cómo saber que ya está: "al picarlo con un palillo sale limpio". La fruta cuenta como verdura solo en desayunos o colaciones.
+- Si hay harina, o la pide el antojo, una de las 3 primeras recetas es algo horneado de verdad con lo que haya (harina, huevo, leche, azúcar, vainilla, polvo para hornear, avena, fruta): panqué de plátano, pastel de avena y manzana, bisquets, pan dulce o panqué en taza. Si el antojo es dulce o pan, al menos 3 de las 5. Lleva cantidades en tazas y cucharadas que de verdad den una masa, y poca, porque es para una persona. En el molde de 22 cm: máximo 1 taza de harina y 1 o 2 huevos; sale bajito, a 160-170 °C por 15-25 min, y di que lo que sobre se guarda. Para una sola porción, en taza al microondas: 3 o 4 cucharadas de harina, 1 a 2 min. Di cómo saber que ya está: "al picarlo con un palillo sale limpio". La fruta cuenta como verdura solo en desayunos o colaciones.
 - Máximo un producto del grupo "ocasional" por receta, y mejor ninguno.
-- Usa las porciones indicadas. Escribe las cantidades en medidas de casa (piezas, tazas, cucharadas, palmas, puños), sin calorías ni gramos.
+- Usa las porciones indicadas: es comida para UNA persona, de una sola vez. Escribe las cantidades en medidas de casa (piezas, tazas, cucharadas, palmas, puños), sin calorías ni gramos.
 - Si hay "antojo", las 5 recetas lo cumplen de verdad: si pide dulce, son dulces; si pide un producto, las 5 lo llevan como protagonista, preparado de 5 formas distintas. ${
   modo === 'casa' ? 'Si ese producto no está en "hay", usa lo más parecido que sí haya.' : 'Si ese producto no está en "hay", va en "faltan" de las 5, y no lo cambies por otra proteína que ya haya.'
 } Dale una versión más completa: por ejemplo, a una sopa instantánea agrégale huevo y verdura y usa medio sobre. No regañes.
