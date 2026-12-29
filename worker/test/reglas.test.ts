@@ -55,6 +55,15 @@ describe('reglas de una receta', () => {
     [['Hornea las tiras de pollo a 190 °C por 8-12 min.'], false],
     [['Hornea las tiras de pollo a 190 °C.'], false],
     [['Hornea las tiras de pollo a 150 °C por 20 min.'], false],
+    // la temperatura tiene que ser la de la carne
+    [['Hornea las tiras de pollo a 150 °C por 20 min.', 'Tuesta el pan a 180 °C por 3 min.'], false],
+    [['Precalienta el horno a 190 °C.', 'Hornea las tiras de pollo a 150 °C por 20 min.'], false],
+    [['Precalienta el horno a 150 °C.', 'Hornea las tiras de pollo 20 min.', 'Tuesta el pan a 200 °C.'], false],
+    [['Hornea las tiras de pollo a 150-180 °C por 20 min.'], false],
+    [['Hornea las tiras de pollo a 90 °C por 20 min.', 'Tuesta el pan a 200 °C.'], false],
+    [['Corta la pechuga en tiras.', 'Hornea las tiras a 150 °C por 15 min.', 'Tuesta el pan a 200 °C.'], false],
+    [['Precalienta la freidora a 200 °C.', 'Hornea las tiras de pollo 12 min.'], true],
+    [['Hornea las tiras de pollo a 180-200 °C por 12 min.', 'Tuesta el pan a 160 °C.'], true],
     // "las tiras", si antes se dijo que son del pollo
     [['Corta la pechuga en tiras.', 'Hornea las tiras a 190°C por 12\u201115 min, volteando a la mitad.'], true], // real
     [['Corta la pechuga en tiras, úntalas con aceite y sal.', 'Precalienta el horno a 190°C y hornea las tiras 12\u201115 minutos.'], true], // real

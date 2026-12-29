@@ -88,18 +88,20 @@ function bienCocida(clave: string, pasos: string[]): boolean {
   // Solo cuenta lo que se dice antes del tiempo: "hornea 12 min y corta en tiras" es una pieza entera.
   const cortada = (antes: string) => DELGADA.test(clave) || antes.split(/[.;]/).some((frase) => esSuya(frase) && DELGADA.test(normalizar(frase)))
   const minimo = (antes: string) => (RAPIDA.test(clave) ? 8 : cortada(antes) ? 12 : 25)
-  const caliente = pasos.some((p) => [...p.matchAll(/(\d{3})\s*°/g)].some((m) => Number(m[1]) >= 180))
-  return (
-    caliente &&
-    pasos.some((p, i) => {
-      const previos = pasos.slice(0, i).join('. ')
-      if (!esSuya(p)) return (minutosDePiezas(p, previos, esSuya) ?? 0) >= minimo(previos)
-      if (!/\b(horn|freidora)/.test(normalizar(p))) return false
-      // De "12-15 min" cuenta el 12.
-      const minutos = [...p.matchAll(/(\d+)(?:\s*(?:\p{Pd}|a|o)\s*\d+)?\s*min/giu)]
-      return minutos.some((m) => Number(m[1]) >= minimo(`${previos}. ${p.slice(0, m.index)}`))
-    })
-  )
+  // De "150-180 °C" cuenta el 150.
+  const grados = (s: string) => [...s.matchAll(/(\d+)(?:\s*(?:\p{Pd}|a|o)\s*\d+)?\s*°/gu)].map((m) => Number(m[1]))
+  return pasos.some((p, i) => {
+    const previos = pasos.slice(0, i).join('. ')
+    // La temperatura es la de ese paso o, si no la dice, la última que se puso (el precalentado).
+    const suyos = grados(p)
+    const temperaturas = suyos.length ? suyos : grados(previos).slice(-1)
+    if (!temperaturas.length || temperaturas.some((t) => t < 180)) return false
+    if (!esSuya(p)) return (minutosDePiezas(p, previos, esSuya) ?? 0) >= minimo(previos)
+    if (!/\b(horn|freidora)/.test(normalizar(p))) return false
+    // De "12-15 min" cuenta el 12.
+    const minutos = [...p.matchAll(/(\d+)(?:\s*(?:\p{Pd}|a|o)\s*\d+)?\s*min/giu)]
+    return minutos.some((m) => Number(m[1]) >= minimo(`${previos}. ${p.slice(0, m.index)}`))
+  })
 }
 
 /** Por qué no se vale la receta, o null si cumple. La IA propone; estas reglas deciden. */
