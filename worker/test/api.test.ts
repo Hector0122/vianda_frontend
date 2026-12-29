@@ -103,6 +103,22 @@ describe('cocinar', () => {
     expect(r.body.recetas.map((x: any) => x.nombre)).toEqual(['Tacos de pescado', 'A', 'B'])
   })
 
+  it('ir de compras: si ninguna pide comprar, las muestra en vez de dar error', async () => {
+    const spy = mockGroq({ recetas: [buena('A'), buena('B')] })
+    const r = await createHarness().call('POST', '/cocinar', { modo: 'compras' })
+    expect(r.body.recetas.map((x: any) => x.nombre)).toEqual(['A', 'B'])
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
+  it('lo que no hay y viene como "ingrediente" pasa a lo que falta', async () => {
+    mockGroq({ recetas: [receta('Tostadas', ['atun', 'Aguacate', 'jitomate'], 'Jitomate')] })
+    const { ingredientes, faltan } = (await createHarness().call('POST', '/cocinar', { modo: 'compras' })).body.recetas[0]
+    expect(ingredientes.map((i: any) => i.producto)).toEqual(['Atún'])
+    expect(faltan.map((i: any) => i.producto)).toEqual(['Aguacate', 'Jitomate'])
+    mockGroq({ recetas: [receta('Mucho', ['Huevo', 'Jitomate', 'Aguacate', 'Cebolla'], 'Pepino', 'Apio', 'Limón'), buena('A')] })
+    expect((await createHarness().call('POST', '/cocinar', { modo: 'compras' })).body.recetas.map((x: any) => x.nombre)).toEqual(['A'])
+  })
+
   it('ir de compras funciona con la despensa vacía; un modo raro es 400', async () => {
     const h = createHarness()
     h.sqlite.exec('UPDATE productos SET hay = 0')
