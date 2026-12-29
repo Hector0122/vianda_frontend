@@ -60,7 +60,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .contador { font-size: .9rem; color: var(--textSecondary); }
 .acciones { display: flex; gap: var(--space-xs); }
 .boton { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surfaceAlt); font-weight: 600; cursor: pointer; transition: transform var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard); }
-.boton:hover:not(:disabled) { background: var(--borderLight); }
+.boton:hover:not(:disabled, .primario, .confirmar) { background: var(--borderLight); }
 .boton:active:not(:disabled) { transform: scale(.97); }
 .boton:disabled { opacity: .45; cursor: default; }
 .boton.primario { background: var(--primary); border-color: var(--primary); color: var(--onPrimary); }
