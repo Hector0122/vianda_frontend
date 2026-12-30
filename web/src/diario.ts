@@ -53,6 +53,8 @@ export function opcionesDeMarca(m: Marca): Opcion[] {
     // Si la porción es el envase, sobra decirlo dos veces.
     ...(m.porcion === m.envase ? [] : una('porción', m.porcion)),
     ...una('envase', m.envase),
+    // Una salsa o un aderezo no se comen por envase.
+    ...(m.unidad === 'ml' ? una('cucharada', 15) : []),
     { medida: m.unidad, kcal: por(1) },
   ]
 }

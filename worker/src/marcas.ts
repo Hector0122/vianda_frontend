@@ -1,6 +1,7 @@
 // Productos con etiqueta: Open Food Facts (openfoodfacts.org, datos abiertos bajo ODbL).
 // Se les manda el código o lo que se busca, nada de la persona. Permiten 15 lecturas y 10
 // búsquedas por minuto: por eso se busca al tocar el botón, no al escribir, y lo visto se guarda.
+import { alimento } from './alimentos'
 import { HttpError, type Env } from './env'
 
 export interface Marca {
@@ -13,6 +14,8 @@ export interface Marca {
   kcalUna: number | null
   /** Un producto sin calorías: la persona dijo a qué alimento de la tabla se parece. */
   alimento?: string
+  /** La dio de alta o la completó la persona: no es de Open Food Facts. */
+  propia?: true
   unidad: 'g' | 'ml'
   /** Una porción y el envase completo, en g o ml. */
   porcion: number | null
@@ -53,6 +56,33 @@ export function leerMarca(p: Record<string, unknown>): Marca | null {
     porcion: peso(p.serving_quantity),
     envase: peso(p.product_quantity),
   }
+}
+
+/**
+ * Un producto que completa la persona, de una de tres formas: lo que dice la etiqueta por 100 g o
+ * ml (`kcal100`), a qué alimento de la tabla se parece (`alimento`) o las calorías de uno (`kcal`).
+ */
+export function leerPropia(codigo: string, b: Record<string, unknown>): Marca {
+  const bad = (m: string) => new HttpError(400, m)
+  const entre = (campo: string, max: number) => {
+    const v = b[campo]
+    if (typeof v !== 'number' || !(v >= 0 && v <= max)) throw bad(`${campo} debe estar entre 0 y ${max}`)
+    return v
+  }
+  const nombre = typeof b.nombre === 'string' ? b.nombre.trim() : ''
+  if (!nombre || nombre.length > 100) throw bad('nombre debe ser texto de hasta 100 caracteres')
+  const base: Marca = { codigo, nombre, marca: null, kcal100: null, kcalUna: null, unidad: 'g', porcion: null, envase: null, propia: true }
+  if (b.kcal100 !== undefined) {
+    if (b.unidad !== 'g' && b.unidad !== 'ml') throw bad('unidad debe ser g o ml')
+    if (b.envase != null && !peso(b.envase)) throw bad('envase debe estar entre 1 y 5000')
+    return { ...base, kcal100: Math.round(entre('kcal100', 902) * 10) / 10, unidad: b.unidad, envase: peso(b.envase) }
+  }
+  if (b.alimento !== undefined) {
+    const x = typeof b.alimento === 'string' ? alimento(b.alimento) : undefined
+    if (!x) throw bad('alimento no está en la tabla')
+    return { ...base, alimento: x.id }
+  }
+  return { ...base, kcalUna: Math.round(entre('kcal', 5000)) }
 }
 
 async function pedir(url: string): Promise<Record<string, unknown> | null> {
