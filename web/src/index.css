@@ -170,6 +170,7 @@ details[open] .abrir::after { content: 'Cerrar receta'; }
 .cuantas .boton { flex: none; width: 44px; padding: 0; }
 .cuantas .entrada { width: 84px; text-align: center; }
 .cuantas strong { margin-left: auto; font-size: 1.15rem; white-space: nowrap; }
+.buscador .unidad { flex: none; width: 84px; }
 .anotando .pista { text-align: left; }
 .camara { position: relative; overflow: hidden; border-radius: var(--radius-md); background: #000; }
 .camara video { display: block; width: 100%; height: 240px; object-fit: cover; }

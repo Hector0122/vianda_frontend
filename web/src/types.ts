@@ -61,13 +61,17 @@ export interface Guia {
   kcal: number
   base: 'vital' | 'perfil'
 }
-/** Un producto con etiqueta. `kcalUna` solo en los que dio de alta la persona. */
+/** Un producto con código. Sin `kcal100`, las calorías son `kcalUna` o las de `alimento`; si no hay ninguna, no se saben. */
 export interface Marca {
   codigo: string
   nombre: string
   marca: string | null
   kcal100: number | null
   kcalUna: number | null
+  /** A cuál de la tabla se parece, dicho por la persona. */
+  alimento?: string
+  /** La dio de alta o la completó la persona. */
+  propia?: true
   unidad: 'g' | 'ml'
   porcion: number | null
   envase: number | null

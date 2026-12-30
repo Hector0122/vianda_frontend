@@ -17,6 +17,8 @@ it('una marca se mide por porción, envase o peso; la que dio de alta, por pieza
   const m: Marca = { codigo: '1', nombre: 'Doritos', marca: null, kcal100: 500, kcalUna: null, unidad: 'g', porcion: 30, envase: 62 }
   expect(opcionesDeMarca(m).map((o) => [o.medida, o.kcal])).toEqual([['porción', 150], ['envase', 310], ['g', 5]])
   expect(opcionesDeMarca({ ...m, porcion: 62 }).map((o) => o.medida)).toEqual(['envase', 'g'])
+  // La Valentina: 30 kcal por 100 ml, 250 ml.
+  expect(opcionesDeMarca({ ...m, kcal100: 30, unidad: 'ml', porcion: null, envase: 250 }).map((o) => [o.medida, o.kcal])).toEqual([['envase', 75], ['cucharada', 4.5], ['ml', 0.3]])
   expect(opcionesDeMarca({ ...m, kcal100: null, kcalUna: 200 })).toEqual([{ medida: 'pieza', kcal: 200 }])
 })
 

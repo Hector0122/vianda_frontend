@@ -1,7 +1,7 @@
 // Anotar algo que se comió o se tomó: por nombre, por código o escribiendo las calorías.
 import { mdiBarcodeScan, mdiClose, mdiMinus, mdiPlus } from '@mdi/js'
 import { useState } from 'react'
-import { sugerir, type Alimento } from '../../../worker/src/alimentos'
+import { alimento, parecidos, sugerir, type Alimento } from '../../../worker/src/alimentos'
 import * as api from '../api'
 import { ApiError } from '../api'
 import { intentar, Spinner } from '../components'
@@ -16,10 +16,11 @@ type Paso =
   | { en: 'buscar' }
   | { en: 'camara' }
   | { en: 'esperar'; que: string }
-  | { en: 'medir'; nombre: string; opciones: Opcion[]; fuente: Comida['fuente']; deOFF?: boolean }
+  | { en: 'medir'; nombre: string; opciones: Opcion[]; fuente: Comida['fuente']; deOFF?: boolean; corregir?: Marca }
+  | { en: 'sinCalorias'; producto: Marca }
   | { en: 'marcas'; lista: Marca[] }
   | { en: 'estimado'; de: Estimado }
-  | { en: 'mano'; nombre: string; codigo?: string; aviso?: string }
+  | { en: 'mano'; nombre: string; codigo?: string; aviso?: string; producto?: Marca }
 
 const Quitar = ({ onClick, texto }: { onClick: () => void; texto: string }) => (
   <button type="button" className="boton chico" onClick={onClick}>
@@ -56,7 +57,14 @@ export function Anotar({ fecha, comidas }: { fecha: string; comidas: Comida[] })
       setError((e as Error).message)
     }
   }
-  const medir = (m: Marca): Paso => ({ en: 'medir', nombre: m.marca && !m.nombre.toLowerCase().includes(m.marca.toLowerCase()) ? `${m.nombre} (${m.marca})` : m.nombre, opciones: opcionesDeMarca(m), fuente: 'etiqueta', deOFF: m.kcal100 !== null })
+  const medir = (m: Marca): Paso => {
+    const nombre = m.marca && !m.nombre.toLowerCase().includes(m.marca.toLowerCase()) ? `${m.nombre} (${m.marca})` : m.nombre
+    const parecido = m.alimento && alimento(m.alimento)
+    const corregir = m.propia && m // lo que escribió la persona puede traer un error
+    if (parecido) return { en: 'medir', nombre, opciones: opcionesDe(parecido), fuente: 'tabla', corregir }
+    if (m.kcal100 === null && m.kcalUna === null) return { en: 'sinCalorias', producto: { ...m, nombre } }
+    return { en: 'medir', nombre, opciones: opcionesDeMarca(m), fuente: 'etiqueta', deOFF: !m.propia, corregir }
+  }
   const conCodigo = (codigo: string) =>
     pedir('Buscando el producto…', async () => {
       try {
@@ -70,20 +78,51 @@ export function Anotar({ fecha, comidas }: { fecha: string; comidas: Comida[] })
 
   if (paso.en === 'camara') return <Escaner onCodigo={(c) => void conCodigo(c)} onCerrar={volver} />
   if (paso.en === 'esperar') return <Spinner label={paso.que} />
-  if (paso.en === 'medir') return <Medir {...paso} onListo={(c) => listo(nueva(fecha, { ...c, fuente: paso.fuente }))} onCerrar={volver} />
+  if (paso.en === 'medir') return <Medir {...paso} onListo={(c) => listo(nueva(fecha, { ...c, fuente: paso.fuente }))} onCorregir={paso.corregir && (() => setPaso({ en: 'mano', nombre: paso.corregir!.nombre, codigo: paso.corregir!.codigo, producto: paso.corregir }))} onCerrar={volver} />
   if (paso.en === 'estimado') return <Revisar de={paso.de} onListo={(cosas) => listo(...cosas.map((c) => nueva(fecha, { ...c, fuente: 'ia' })))} onCerrar={volver} />
   if (paso.en === 'mano')
     return (
       <AMano
         {...paso}
         onCerrar={volver}
+        onEtiqueta={(nombre, e) => {
+          // Si no se pudo guardar, lo de hoy se anota igual.
+          void intentar(api.guardarProducto(paso.codigo!, nombre, e))
+          setPaso(medir({ codigo: paso.codigo!, nombre, marca: null, kcalUna: null, porcion: null, propia: true, ...e }))
+        }}
         onListo={(nombre, n) => {
           // Un código nuevo se recuerda para la próxima; si eso falla, lo comido se anota igual.
-          if (paso.codigo) void intentar(api.guardarProducto(paso.codigo, nombre, n))
+          if (paso.codigo) void intentar(api.guardarProducto(paso.codigo, nombre, { kcal: n }))
           listo(nueva(fecha, { nombre, kcal: n, fuente: 'mano' }))
         }}
       />
     )
+  if (paso.en === 'sinCalorias') {
+    const { codigo, nombre } = paso.producto
+    const como = parecidos(nombre)
+    return (
+      <section className="tarjeta anotando">
+        <h2>{nombre}</h2>
+        <p className="tenue">Open Food Facts lo conoce, pero nadie le ha puesto sus calorías.{como.length > 0 && ' ¿Se parece a esto?'}</p>
+        <ul className="lista">
+          {como.map((x) => (
+            <Conocido
+              key={x.id}
+              x={x}
+              onElegir={() => {
+                void intentar(api.guardarProducto(codigo, nombre, { alimento: x.id })) // la próxima vez ya lo sabe
+                setPaso({ en: 'medir', nombre, opciones: opcionesDe(x), fuente: 'tabla' })
+              }}
+            />
+          ))}
+        </ul>
+        <div className="acciones">
+          <Quitar onClick={() => setPaso({ en: 'mano', nombre, codigo, producto: paso.producto })} texto="Escribir lo de la etiqueta" />
+          <Quitar onClick={volver} texto="Cancelar" />
+        </div>
+      </section>
+    )
+  }
   if (paso.en === 'marcas')
     return (
       <section className="tarjeta anotando">
@@ -185,7 +224,7 @@ function Conocido({ x, onElegir }: { x: Alimento; onElegir: () => void }) {
   )
 }
 
-function Medir({ nombre, opciones, deOFF, fuente, onListo, onCerrar }: { nombre: string; opciones: Opcion[]; deOFF?: boolean; fuente: Comida['fuente']; onListo: (c: { nombre: string; kcal: number }) => void; onCerrar: () => void }) {
+function Medir({ nombre, opciones, deOFF, fuente, onListo, onCorregir, onCerrar }: { nombre: string; opciones: Opcion[]; deOFF?: boolean; fuente: Comida['fuente']; onListo: (c: { nombre: string; kcal: number }) => void; onCorregir?: () => void; onCerrar: () => void }) {
   const [cual, setCual] = useState(0)
   const [n, setN] = useState(esPeso(opciones[0]) ? 100 : 1)
   const o = opciones[cual]
@@ -234,6 +273,7 @@ function Medir({ nombre, opciones, deOFF, fuente, onListo, onCerrar }: { nombre:
           Cancelar
         </button>
       </div>
+      {onCorregir && <Quitar onClick={onCorregir} texto="Corregir sus datos" />}
     </section>
   )
 }
@@ -274,7 +314,12 @@ function Revisar({ de, onListo, onCerrar }: { de: Estimado; onListo: (cosas: Est
   )
 }
 
-function AMano({ nombre, codigo, aviso, onListo, onCerrar }: { nombre: string; codigo?: string; aviso?: string; onListo: (nombre: string, kcal: number) => void; onCerrar: () => void }) {
+type Etiqueta = { kcal100: number; unidad: 'g' | 'ml'; envase: number | null }
+
+/** Con código, lo de la etiqueta por 100 g o ml: así la próxima vez se anota otra cantidad. O solo el total. */
+function AMano({ nombre, codigo, aviso, producto, onEtiqueta, onListo, onCerrar }: { nombre: string; codigo?: string; aviso?: string; producto?: Marca; onEtiqueta: (nombre: string, e: Etiqueta) => void; onListo: (nombre: string, kcal: number) => void; onCerrar: () => void }) {
+  const [etiqueta, setEtiqueta] = useState(!!codigo)
+  const [unidad, setUnidad] = useState(producto?.unidad ?? 'g')
   return (
     <form
       className="tarjeta anotando"
@@ -282,22 +327,53 @@ function AMano({ nombre, codigo, aviso, onListo, onCerrar }: { nombre: string; c
         e.preventDefault()
         const f = new FormData(e.currentTarget)
         const n = String(f.get('nombre')).trim()
-        if (n) onListo(n, Number(f.get('kcal')))
+        if (!n) return
+        if (etiqueta) onEtiqueta(n, { kcal100: Number(f.get('kcal100')), unidad, envase: Number(f.get('envase')) || null })
+        else onListo(n, Number(f.get('kcal')))
       }}
     >
-      <h2>{codigo ? 'Producto nuevo' : 'Escribir las calorías'}</h2>
+      <h2>{producto ? 'Completar el producto' : codigo ? 'Producto nuevo' : 'Escribir las calorías'}</h2>
       {aviso && <p className="tenue">{aviso}</p>}
+      {codigo && (
+        <div className="chips" role="group" aria-label="Qué vas a escribir">
+          <button type="button" className="chip" aria-pressed={etiqueta} onClick={() => setEtiqueta(true)}>
+            Lo de la etiqueta
+          </button>
+          <button type="button" className="chip" aria-pressed={!etiqueta} onClick={() => setEtiqueta(false)}>
+            Solo el total
+          </button>
+        </div>
+      )}
       <label className="campo">
         Qué fue
         <input className="entrada" name="nombre" required maxLength={100} defaultValue={nombre.slice(0, 100)} />
       </label>
-      <label className="campo">
-        Calorías de lo que comiste
-        <input className="entrada" name="kcal" type="number" inputMode="numeric" required min={0} max={5000} step={1} />
-      </label>
+      {etiqueta ? (
+        <>
+          <div className="campo">
+            <label htmlFor="kcal100">Calorías (kcal) por cada 100</label>
+            <div className="buscador">
+              <input className="entrada" id="kcal100" name="kcal100" type="number" inputMode="decimal" required min={0} max={902} step="any" defaultValue={producto?.kcal100 ?? undefined} />
+              <select className="entrada unidad" aria-label="Gramos o mililitros" value={unidad} onChange={(e) => setUnidad(e.target.value as 'g' | 'ml')}>
+                <option value="g">g</option>
+                <option value="ml">ml</option>
+              </select>
+            </div>
+          </div>
+          <label className="campo">
+            Cuánto trae el envase, en {unidad} (si quieres)
+            <input className="entrada" name="envase" type="number" inputMode="decimal" min={1} max={5000} step="any" defaultValue={producto?.envase ?? undefined} />
+          </label>
+        </>
+      ) : (
+        <label className="campo">
+          Calorías de lo que comiste
+          <input className="entrada" name="kcal" type="number" inputMode="numeric" required min={0} max={5000} step={1} />
+        </label>
+      )}
       <div className="acciones">
         <button type="submit" className="boton primario">
-          Anotar
+          {etiqueta ? 'Seguir' : 'Anotar'}
         </button>
         <button type="button" className="boton" onClick={onCerrar}>
           Cancelar
