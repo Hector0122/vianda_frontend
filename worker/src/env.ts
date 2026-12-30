@@ -1,3 +1,5 @@
+import type { Vital } from './vital'
+
 export interface Env {
   DB: D1Database
   /** La PWA (../web/dist). */
@@ -7,6 +9,8 @@ export interface Env {
   GROQ_API_KEY?: string
   /** Workers AI: las fotos de las recetas. */
   AI: Ai
+  /** Vital (service binding a su clase `Buzon`). Sin él, nada se le manda. */
+  VITAL?: Vital
   /** Solo para la prueba E2E: apunta a un Groq falso. */
   GROQ_URL?: string
   /** Solo para la prueba E2E: apunta a una IA de fotos falsa. */

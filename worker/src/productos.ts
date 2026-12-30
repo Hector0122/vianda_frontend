@@ -1,3 +1,7 @@
+import { normalizar } from './normalizar'
+
+export { normalizar }
+
 export const GRUPOS = ['proteina', 'verdura', 'energia', 'extra', 'ocasional', 'hogar'] as const
 export type Grupo = (typeof GRUPOS)[number]
 
@@ -7,16 +11,6 @@ export interface Producto {
   grupo: Grupo
   hay: boolean
 }
-
-/** Minúsculas, sin acentos ni signos ni "de": "Crema de cacahuate" = "crema cacahuate". */
-export const normalizar = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/ de (?=\S)/g, ' ')
-    .trim()
 
 // El orden importa: "salsa de tomate" es extra y "jabón de avena" es del hogar.
 const PISTAS: [Grupo, RegExp][] = [

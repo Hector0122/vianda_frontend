@@ -24,7 +24,7 @@ it('dibuja cada producto, y si no lo conoce, su grupo', () => {
 })
 
 it('reparte una receta según lo que hay hoy, no lo que había al guardarla', () => {
-  const r = { nombre: 'x', minutos: 1, aparato: 'horno' as const, pasos: ['x'], ingredientes: [{ producto: 'Huevo', cantidad: '1' }], faltan: [{ producto: 'Limón', cantidad: '1' }] }
+  const r = { nombre: 'x', minutos: 1, aparato: 'horno' as const, pasos: ['x'], ingredientes: [{ producto: 'Huevo', cantidad: '1' }], faltan: [{ producto: 'Limón', cantidad: '1' }], calorias: { total: 0, detalle: [], sinDato: [] } }
   const prod = (nombre: string, hay: boolean) => ({ id: nombre, nombre, grupo: 'extra' as const, hay })
   const nombres = (productos: Producto[]) => {
     const { tienes, faltan } = repartir(r, productos)

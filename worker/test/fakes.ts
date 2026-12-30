@@ -72,6 +72,9 @@ export function createHarness(env: Partial<Env> = {}) {
     AI: {} as Ai,
     ...env,
   }
+  // Lo que el Worker deja para después de contestar: `call` lo espera.
+  const despues: Promise<unknown>[] = []
+  const ctx = { waitUntil: (p: Promise<unknown>) => void despues.push(p) }
   const call = async (method: string, path: string, body?: unknown, token: string | null = TOKEN) => {
     const headers: Record<string, string> = {}
     if (token !== null) headers.authorization = `Bearer ${token}`
@@ -79,7 +82,9 @@ export function createHarness(env: Partial<Env> = {}) {
     const res = await worker.fetch(
       new Request(`https://vianda.test/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }),
       fullEnv,
+      ctx,
     )
+    await Promise.all(despues.splice(0))
     return { status: res.status, body: (await res.json()) as any }
   }
   return { env: fullEnv, call, sqlite }

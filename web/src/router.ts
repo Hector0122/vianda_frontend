@@ -2,9 +2,10 @@ import { useSyncExternalStore } from 'react'
 
 // Rutas con URL de verdad (se pueden recargar y el botón atrás de Android
 // funciona), sin librería: history.pushState + popstate. Igual que veya.
-export type Ruta = '/' | '/cocinar' | '/guardadas' | '/perfil'
+const RUTAS = ['/', '/cocinar', '/guardadas', '/hoy', '/perfil'] as const
+export type Ruta = (typeof RUTAS)[number]
 
-const leer = (): Ruta => (location.pathname === '/cocinar' || location.pathname === '/guardadas' || location.pathname === '/perfil' ? location.pathname : '/')
+const leer = (): Ruta => RUTAS.find((r) => r === location.pathname) ?? '/'
 
 const oyentes = new Set<() => void>()
 const avisar = () => oyentes.forEach((f) => f())

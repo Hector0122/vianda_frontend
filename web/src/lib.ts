@@ -1,3 +1,4 @@
+import { normalizar } from '../../worker/src/normalizar'
 import type { Grupo, Producto, Receta } from './types'
 
 export const GRUPOS: { key: Grupo; label: string }[] = [
@@ -8,16 +9,6 @@ export const GRUPOS: { key: Grupo; label: string }[] = [
   { key: 'ocasional', label: 'De vez en cuando' },
   { key: 'hogar', label: 'Hogar' },
 ]
-
-/** Igual que en ../worker/src/productos.ts: "Crema de cacahuate" = "crema cacahuate". */
-export const normalizar = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/ de (?=\S)/g, ' ')
-    .trim()
 
 // El primero que coincide gana: "crema cacahuate" es cacahuate, no crema.
 const DIBUJOS = Object.entries({
