@@ -171,6 +171,19 @@ describe('productos con código', () => {
     expect(spy).toHaveBeenCalledTimes(3)
   })
 
+  it('lo de la etiqueta se guarda por 100, para poder anotar otra cantidad la próxima vez', async () => {
+    const spy = red()
+    const h = createHarness()
+    const etiqueta = { nombre: 'Salsa Valentina', kcal100: 30, unidad: 'ml', envase: 250 }
+    const guardada = (await h.call('PUT', '/producto/0097339025019', etiqueta)).body
+    expect(guardada).toMatchObject({ ...etiqueta, kcalUna: null, propia: true })
+    expect((await h.call('GET', '/producto/0097339025019')).body).toEqual(guardada)
+    expect(spy).not.toHaveBeenCalled()
+    expect((await h.call('PUT', '/producto/0097339025019', { ...etiqueta, envase: null })).body.envase).toBeNull()
+    for (const malo of [{ kcal100: 903 }, { kcal100: -1 }, { kcal100: '30' }, { unidad: 'oz' }, { envase: 0 }, { envase: 9000 }, { nombre: ' ' }])
+      expect((await h.call('PUT', '/producto/0097339025019', { ...etiqueta, ...malo })).status, JSON.stringify(malo)).toBe(400)
+  })
+
   it('un código que nadie tiene da 404; al darlo de alta, ya lo reconoce', async () => {
     red(Response.json({ status: 0 }), off({ product_name: '' }))
     const h = createHarness()

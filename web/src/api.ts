@@ -43,7 +43,9 @@ export const borrarReceta = (id: string) => request('DELETE', `/recetas/${id}`)
 export const anotar = ({ id, ...comida }: Comida) => request('PUT', `/comidas/${id}`, comida)
 export const borrarComida = (id: string) => request('DELETE', `/comidas/${id}`)
 export const producto = (codigo: string) => request<Marca>('GET', `/producto/${codigo}`)
-export const guardarProducto = (codigo: string, nombre: string, trae: { kcal: number } | { alimento: string }) => request<Marca>('PUT', `/producto/${codigo}`, { nombre, ...trae })
+/** Lo que se sabe de un producto: por 100 g o ml, a cuál de la tabla se parece, o lo de uno. */
+export type Completa = { kcal100: number; unidad: 'g' | 'ml'; envase: number | null } | { alimento: string } | { kcal: number }
+export const guardarProducto = (codigo: string, nombre: string, trae: Completa) => request<Marca>('PUT', `/producto/${codigo}`, { nombre, ...trae })
 export const marcas = (q: string) => request<{ productos: Marca[] }>('GET', `/marcas?q=${encodeURIComponent(q)}`)
 export const estimar = (texto: string) => request<Estimado>('POST', '/estimar', { texto })
 

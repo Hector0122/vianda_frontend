@@ -70,6 +70,8 @@ export interface Marca {
   kcalUna: number | null
   /** A cuál de la tabla se parece, dicho por la persona. */
   alimento?: string
+  /** La dio de alta o la completó la persona. */
+  propia?: true
   unidad: 'g' | 'ml'
   porcion: number | null
   envase: number | null
