@@ -1,9 +1,9 @@
 // La app abre con la copia guardada y el service worker baja la versión nueva por detrás.
 // Aquí se busca al volver a la ventana y se recarga sola, salvo que se pierda algo a medias.
 
-/** Hay algo escrito sin guardar, una consulta en curso o una receta abierta. */
+/** Hay algo escrito sin guardar, una consulta en curso, una receta abierta o algo a medio anotar. */
 const ocupada = () =>
-  !!document.querySelector('.cargando, .receta details[open], .receta button:disabled') ||
+  !!document.querySelector('.cargando, .receta details[open], .receta button:disabled, .anotando') ||
   [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-tocado]')].some((e) => e.value)
 
 export function actualizarSola() {

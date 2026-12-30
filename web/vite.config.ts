@@ -33,6 +33,7 @@ export default defineConfig({
     }),
   ],
   // En desarrollo, /api va al Worker local (`pnpm dev` en ../worker) o al que diga VIANDA_API.
-  server: { proxy: { '/api': { target: process.env.VIANDA_API ?? 'http://localhost:8787', changeOrigin: true } } },
+  // La tabla de alimentos es del Worker (../worker/src/alimentos.ts): se usa también aquí, sin señal.
+  server: { fs: { allow: ['..'] }, proxy: { '/api': { target: process.env.VIANDA_API ?? 'http://localhost:8787', changeOrigin: true } } },
   test: { globals: true, environment: 'node' },
 })

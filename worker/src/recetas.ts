@@ -1,5 +1,6 @@
 import type { Env } from './env'
 import { HttpError } from './env'
+import { pedirJson } from './groq'
 import { adivinarGrupo, normalizar, type Producto } from './productos'
 import type { Porciones } from './porciones'
 
@@ -222,27 +223,9 @@ const esquema = objeto({
 })
 
 async function pedirAGroq(env: Env, modo: Modo, entrada: object): Promise<unknown[]> {
-  const res = await fetch(env.GROQ_URL ?? 'https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.GROQ_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model: 'openai/gpt-oss-120b',
-      temperature: 0.7,
-      // El razonamiento cuenta contra este tope, y Groq lo cuenta completo contra el límite por minuto.
-      max_completion_tokens: 4000,
-      reasoning_effort: 'low',
-      response_format: { type: 'json_schema', json_schema: { name: 'recetas', strict: true, schema: esquema } },
-      messages: [
-        { role: 'system', content: sistema(modo) },
-        { role: 'user', content: JSON.stringify(entrada) },
-      ],
-    }),
-    signal: AbortSignal.timeout(25_000),
-  })
-  if (res.status === 429) throw new HttpError(429, 'Muchas consultas seguidas. Espera un minuto e intenta de nuevo.')
-  if (!res.ok) throw new Error(`groq ${res.status} ${(await res.text()).slice(0, 300)}`)
-  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] }
-  const { recetas } = JSON.parse(data.choices?.[0]?.message?.content ?? '') as { recetas?: unknown }
+  const { recetas } = (await pedirJson(env, {
+    modelo: 'openai/gpt-oss-120b', nombre: 'recetas', esquema, sistema: sistema(modo), entrada, temperatura: 0.7, tokens: 4000, ms: 25_000,
+  })) as { recetas?: unknown }
   return Array.isArray(recetas) ? recetas : []
 }
 
