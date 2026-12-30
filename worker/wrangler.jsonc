@@ -18,7 +18,10 @@
   "d1_databases": [
     // database_id lo da `wrangler d1 create vianda` (ver README.md).
     { "binding": "DB", "database_name": "vianda", "database_id": "31ceae97-3a1b-47f3-8c80-437c409ebb8f", "migrations_dir": "migrations" }
-  ]
+  ],
+  // Vital (otro Worker de la misma cuenta): "La hice" se anota allá y de allá vienen los pasos
+  // (src/vital.ts). Al revés, Vital lee lo comido de la clase `Dias` (src/index.ts).
+  "services": [{ "binding": "VITAL", "service": "vital-cloud", "entrypoint": "Buzon" }]
   // Secretos (`wrangler secret put <NOMBRE>`, nunca en este archivo; en local van en .dev.vars):
   //   SYNC_TOKEN     llave personal: todo /api/* la exige como `Authorization: Bearer ...`
   //   GROQ_API_KEY   recetas

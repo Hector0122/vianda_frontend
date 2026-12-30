@@ -135,6 +135,46 @@ details[open] .abrir::after { content: 'Cerrar receta'; }
 .receta .acciones { flex-wrap: wrap; align-items: center; padding: 0 var(--space-md) var(--space-md); }
 .receta .boton { min-height: 44px; }
 
+.desglose { list-style: none; }
+.receta .desglose { padding-left: 0; }
+.desglose li { display: flex; justify-content: space-between; gap: var(--space-sm); }
+.receta details > .tenue { margin-bottom: var(--space-sm); font-size: .85rem; }
+.hice { flex-basis: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); }
+.receta .hice strong { font-size: 1rem; }
+.partes { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-xs); width: 100%; }
+.partes .boton { flex-direction: column; gap: 0; min-height: 56px; padding: 0; border-radius: var(--radius-md); }
+.partes small { font-weight: 400; color: var(--textSecondary); }
+.ya { display: flex; align-items: center; gap: var(--space-xs); min-height: 44px; cursor: pointer; }
+.ya input { flex: none; width: 22px; height: 22px; accent-color: var(--primary); }
+
+/* --- Hoy --- */
+.dia, .agua, .anotar, .anotando:is(.tarjeta) { display: flex; flex-direction: column; gap: var(--space-sm); }
+.dia strong { font-size: 2.1rem; line-height: 1.1; }
+.agua strong { font-size: 1.3rem; }
+.dia .tenue { font-size: .9rem; }
+.barra { height: 10px; border-radius: var(--radius-pill); background: var(--borderLight); overflow: hidden; }
+.barra span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.agua .acciones { flex-wrap: wrap; align-items: center; }
+.agua small, .chip small { font-weight: 400; color: var(--textSecondary); }
+.varias { flex-wrap: wrap; }
+.anotando h2 { font-size: 1.1rem; }
+.chip[aria-pressed='true'] { background: var(--text); color: var(--background); }
+.chip[aria-pressed='true'] small { color: inherit; }
+.opcion { display: flex; align-items: center; gap: var(--space-sm); width: 100%; min-height: 52px; padding: var(--space-xs) 0; border: 0; border-bottom: 1px solid var(--borderLight); background: none; text-align: left; cursor: pointer; }
+.opcion .nombre, .comida .nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.opcion > .tenue { flex: none; max-width: 45%; font-size: .85rem; text-align: right; }
+.comida { display: flex; align-items: center; gap: var(--space-sm); min-height: 60px; padding: var(--space-xs) 0; border-bottom: 1px solid var(--borderLight); }
+.lista > .comida > .nombre > .tenue { display: block; font-size: .85rem; }
+.comida .boton { flex: none; min-height: 44px; min-width: 44px; }
+.cuantas { display: flex; align-items: center; gap: var(--space-xs); }
+.cuantas .boton { flex: none; width: 44px; padding: 0; }
+.cuantas .entrada { width: 84px; text-align: center; }
+.cuantas strong { margin-left: auto; font-size: 1.15rem; white-space: nowrap; }
+.anotando .pista { text-align: left; }
+.camara { position: relative; overflow: hidden; border-radius: var(--radius-md); background: #000; }
+.camara video { display: block; width: 100%; height: 240px; object-fit: cover; }
+.camara p { position: absolute; inset: auto 0 0; padding: var(--space-xs); background: rgba(0, 0, 0, .6); color: #fff; font-size: .85rem; text-align: center; }
+
 /* --- Mi plato --- */
 .plato { position: relative; align-self: center; width: 230px; height: 230px; border: 10px solid var(--surface); border-radius: 50%; background: conic-gradient(var(--t-proteina) 0 25%, var(--t-energia) 25% 50%, var(--t-verdura) 50%); font-size: 2.8rem; line-height: 1; }
 .plato span { position: absolute; transform: translate(-50%, -50%); left: 71%; top: 29%; }
