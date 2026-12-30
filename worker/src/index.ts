@@ -1,6 +1,7 @@
 // API de Vianda en un Worker con D1. Sin cuentas: todo /api/* exige la llave
 // personal (secreto SYNC_TOKEN). Errores: `{ error }`.
 import { WorkerEntrypoint } from 'cloudflare:workers'
+import { alimento } from './alimentos'
 import { isAuthorized } from './auth'
 import { conCalorias, estimar } from './calorias'
 import { comidasEntre, esFecha, guardarComida, hoyEn, leerComida, porDia, sumarDias, type DiaComido } from './comidas'
@@ -228,10 +229,13 @@ async function route(req: Request, env: Env, path: string, ctx: Contexto): Promi
       return json(producto)
     }
     if (method === 'PUT') {
-      const { nombre, kcal } = await readBody(req)
+      // Sus calorías, o a qué alimento de la tabla se parece.
+      const { nombre, kcal, alimento: id } = await readBody(req)
       if (typeof nombre !== 'string' || !nombre.trim() || nombre.length > 100) throw bad('nombre debe ser texto de hasta 100 caracteres')
-      if (typeof kcal !== 'number' || !(kcal >= 0 && kcal <= 5000)) throw bad('kcal debe estar entre 0 y 5000')
-      const producto = { codigo: m[1], nombre: nombre.trim(), marca: null, kcal100: null, kcalUna: Math.round(kcal), unidad: 'g' as const, porcion: null, envase: null }
+      const parecido = typeof id === 'string' ? alimento(id) : undefined
+      if (id !== undefined && !parecido) throw bad('alimento no está en la tabla')
+      if (!parecido && (typeof kcal !== 'number' || !(kcal >= 0 && kcal <= 5000))) throw bad('kcal debe estar entre 0 y 5000')
+      const producto = { codigo: m[1], nombre: nombre.trim(), marca: null, kcal100: null, kcalUna: parecido ? null : Math.round(kcal as number), ...(parecido ? { alimento: parecido.id } : {}), unidad: 'g' as const, porcion: null, envase: null }
       await guardarMarca(env.DB, producto, true)
       return json(producto)
     }

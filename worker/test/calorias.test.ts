@@ -1,4 +1,4 @@
-import { alimento, ALIMENTOS, reconocer, sugerir } from '../src/alimentos'
+import { alimento, ALIMENTOS, parecidos, reconocer, sugerir } from '../src/alimentos'
 import { caloriasDe } from '../src/calorias'
 import { gramos } from '../src/cantidades'
 import type { Receta } from '../src/recetas'
@@ -32,6 +32,14 @@ describe('la tabla', () => {
   it('la lista inicial de la despensa se reconoce casi completa', () => {
     const lista = 'Huevo|Pechuga de pollo|Atún|Frijoles|Queso panela|Lechuga|Lata verduras|Manzana|Plátano|Arroz precocido|Tortillas harina|Bolillo|Pan Bimbo|Papas|Leche|Queso quesadillas|Crema cacahuate|Mayonesa|Salsa Valentina|Aceite|Sal|Café|Agua|Crema|Salsa verde|Jamón|Maruchan|Mermelada|Totopos|Salchicha'
     expect(lista.split('|').filter((n) => !reconocer(n))).toEqual([])
+  })
+
+  it('a qué se parece un producto por su nombre', () => {
+    const ids = (n: string) => parecidos(n).map((x) => x.id)
+    expect(ids('Sauce Valentina')).toEqual(['salsa-picante'])
+    expect(ids('Salsa Valentina Etiqueta Negra')[0]).toBe('salsa-picante')
+    expect(ids('Leche Deslactosada Light')[0]).toBe('leche-light')
+    expect(ids('Xyz')).toEqual([])
   })
 
   it('sugiere mientras se escribe', () => {

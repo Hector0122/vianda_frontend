@@ -7,10 +7,12 @@ export interface Marca {
   codigo: string
   nombre: string
   marca: string | null
-  /** kcal por 100 g o ml. null en los que dio de alta la persona: ahí va `kcalUna`. */
+  /** kcal por 100 g o ml. null si no se saben, o si es `kcalUna` o `alimento` quien las trae. */
   kcal100: number | null
   /** kcal de uno completo, de los que dio de alta la persona. */
   kcalUna: number | null
+  /** Un producto sin calorías: la persona dijo a qué alimento de la tabla se parece. */
+  alimento?: string
   unidad: 'g' | 'ml'
   /** Una porción y el envase completo, en g o ml. */
   porcion: number | null
@@ -31,20 +33,21 @@ const peso = (v: unknown) => {
 }
 const texto = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : null)
 
-/** Solo lo que trae nombre y unas calorías posibles: cualquiera puede escribir en Open Food Facts. */
+/** null si no trae nombre. Muchos vienen sin calorías, o con unas imposibles (cualquiera puede escribir ahí): van con `kcal100` null. */
 export function leerMarca(p: Record<string, unknown>): Marca | null {
   const nombre = texto(p.product_name_es) ?? texto(p.product_name)
   const nut = (p.nutriments ?? {}) as Record<string, unknown>
   const kj = n(nut['energy_100g'])
-  const kcal = n(nut['energy-kcal_100g']) ?? (kj === null ? null : kj / 4.184)
-  if (!nombre || kcal === null || kcal < 0 || kcal > 902) return null
+  const leidas = n(nut['energy-kcal_100g']) ?? (kj === null ? null : kj / 4.184)
+  const kcal = leidas !== null && leidas >= 0 && leidas <= 902 ? leidas : null
+  if (!nombre) return null
   const marca = Array.isArray(p.brands) ? p.brands[0] : typeof p.brands === 'string' ? p.brands.split(',')[0] : null
   const unidad = p.product_quantity_unit === 'ml' || p.serving_quantity_unit === 'ml' || /\d\s*(ml|l|lt)\b/i.test(String(p.quantity ?? '')) ? 'ml' : 'g'
   return {
     codigo: String(p.code ?? ''),
     nombre,
     marca: texto(typeof marca === 'string' ? /^\w\w:/.test(marca) ? marca.slice(3).replace(/-/g, ' ') : marca : null),
-    kcal100: Math.round(kcal * 10) / 10,
+    kcal100: kcal === null ? null : Math.round(kcal * 10) / 10,
     kcalUna: null,
     unidad,
     porcion: peso(p.serving_quantity),
@@ -79,7 +82,8 @@ export async function porCodigo(env: Env, codigo: string): Promise<Marca | null>
     throw e
   }
   const marca = r?.status === 1 && r.product ? leerMarca({ ...(r.product as object), code: codigo }) : null
-  if (marca) await guardarMarca(env.DB, marca, false)
+  // Sin calorías no se guarda: quizá mañana alguien ya las puso.
+  if (marca && marca.kcal100 !== null) await guardarMarca(env.DB, marca, false)
   return marca
 }
 
@@ -93,5 +97,5 @@ export async function guardarMarca(db: D1Database, m: Marca, propio: boolean) {
 export async function buscarMarcas(q: string): Promise<Marca[]> {
   const r = await pedir(`https://search.openfoodfacts.org/search?langs=es&page_size=20&fields=${CAMPOS}&q=${encodeURIComponent(q)}`)
   const hits = Array.isArray(r?.hits) ? (r.hits as Record<string, unknown>[]) : []
-  return hits.map(leerMarca).filter((m) => m !== null).slice(0, 8)
+  return hits.map(leerMarca).filter((m): m is Marca => !!m && m.kcal100 !== null).slice(0, 8)
 }

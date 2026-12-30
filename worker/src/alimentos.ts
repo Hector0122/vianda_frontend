@@ -290,6 +290,17 @@ export function sugerir(texto: string, max = 6): Alimento[] {
     .map((r) => r.x)
 }
 
+/** A qué se parece un producto por su nombre completo: "Sauce Valentina" → salsa picante. Primero lo más específico. */
+export function parecidos(nombre: string, max = 4): Alimento[] {
+  const n = ` ${sencillo(normalizar(nombre))} `
+  const largo = (x: Alimento) => Math.max(0, ...x.alias.map(sencillo).filter((s) => n.includes(` ${s} `)).map((s) => s.length))
+  return ALIMENTOS.map((x) => ({ x, l: largo(x) }))
+    .filter((r) => r.l && r.x.id !== 'especias')
+    .sort((p, q) => q.l - p.l)
+    .slice(0, max)
+    .map((r) => r.x)
+}
+
 /** Gramos de una medida, o null si no se sabe para ese alimento. */
 export function gramosDe(x: Alimento, m: Medida): number | null {
   if (x.g[m] !== undefined) return x.g[m]!
