@@ -1,3 +1,4 @@
+import { normalizar } from '../../worker/src/normalizar'
 import type { Grupo, Producto, Receta } from './types'
 
 export const GRUPOS: { key: Grupo; label: string }[] = [
@@ -9,18 +10,14 @@ export const GRUPOS: { key: Grupo; label: string }[] = [
   { key: 'hogar', label: 'Hogar' },
 ]
 
-/** Igual que en ../worker/src/productos.ts: "Crema de cacahuate" = "crema cacahuate". */
-export const normalizar = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/ de (?=\S)/g, ' ')
-    .trim()
-
 // El primero que coincide gana: "crema cacahuate" es cacahuate, no crema.
 const DIBUJOS = Object.entries({
+  '🌮': 'taco',
+  '🌯': 'burrito',
+  '🍔': 'hamburguesa',
+  '🍕': 'pizza',
+  '🥪': 'sandwich|torta',
+  '🍺': 'cerveza',
   '🥜': 'cacahuate|nuez|almendra',
   '🥫': 'lata|atun|sardina|catsup|consome',
   '🍜': 'maruchan|sopa|pasta|espagueti|fideo',
@@ -73,7 +70,7 @@ const DIBUJOS = Object.entries({
   '🍯': 'miel',
   '🍪': 'galleta',
   '🍫': 'chocolate',
-  '🥤': 'refresco|coca',
+  '🥤': 'refresco|coca|soda',
   '🧼': 'jabon|detergente|cloro|suavizante',
   '🧴': 'desodorante|shampoo|champu',
   '🧻': 'papel|servilleta',

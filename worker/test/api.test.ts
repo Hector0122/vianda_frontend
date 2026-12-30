@@ -157,14 +157,14 @@ it('una receta guardada con el formato viejo llega con el nuevo', async () => {
   const h = createHarness()
   const { faltan: _, ...vieja } = buena('Vieja')
   h.sqlite.prepare("INSERT INTO recetas VALUES ('v1', ?, '2026')").run(JSON.stringify({ ...vieja, comprar: 'Limón' }))
-  expect((await h.call('GET', '/todo')).body.recetas).toEqual([{ id: 'v1', ...vieja, faltan: [{ producto: 'Limón', cantidad: 'lo necesario' }] }])
+  expect((await h.call('GET', '/todo')).body.recetas).toMatchObject([{ id: 'v1', ...vieja, faltan: [{ producto: 'Limón', cantidad: 'lo necesario' }] }])
 })
 
 it('guardar una receta y quitarla', async () => {
   const h = createHarness()
   const { status, body } = await h.call('POST', '/recetas', buena('Molletes'))
   expect(status).toBe(201)
-  expect((await h.call('GET', '/todo')).body.recetas).toEqual([{ id: body.id, ...buena('Molletes') }])
+  expect((await h.call('GET', '/todo')).body.recetas).toMatchObject([{ id: body.id, ...buena('Molletes') }])
   expect((await h.call('POST', '/recetas', { nombre: 'x' })).status).toBe(400)
   await h.call('DELETE', `/recetas/${body.id}`)
   expect((await h.call('GET', '/todo')).body.recetas).toEqual([])
@@ -172,7 +172,7 @@ it('guardar una receta y quitarla', async () => {
 
 describe('foto', () => {
   const pedir = (AI: unknown, consulta = '?platillo=Bowl%20of%20soup', token = TOKEN) =>
-    worker.fetch(new Request(`https://vianda.test/api/foto${consulta}`, { headers: { authorization: `Bearer ${token}` } }), createHarness({ AI: AI as Ai }).env)
+    worker.fetch(new Request(`https://vianda.test/api/foto${consulta}`, { headers: { authorization: `Bearer ${token}` } }), createHarness({ AI: AI as Ai }).env, { waitUntil: () => {} })
 
   it('devuelve la imagen y deja que el navegador la conserve', async () => {
     const run = vi.fn(async (_modelo: string, _entrada: { prompt: string }) => ({ image: btoa('jpeg') }))

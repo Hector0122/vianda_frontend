@@ -1,6 +1,6 @@
 // Llamadas al Worker (mismo origen, /api). Solo la llave personal.
 import { guardarLlave, leerLlave } from './llave'
-import type { Cambio, Modo, Perfil, Porciones, Producto, Receta, RecetaGuardada, Todo } from './types'
+import type { Cambio, Comida, Estimado, Guia, Marca, Modo, Perfil, Porciones, Producto, Receta, RecetaGuardada, Todo } from './types'
 
 /** No llegó al servidor (sin señal): tiene sentido reintentar después. */
 export class NetworkError extends Error {}
@@ -36,10 +36,16 @@ export const todo = () => request<Todo>('GET', '/todo')
 export const agregarProducto = (nombre: string) => request<Producto>('POST', '/productos', { nombre })
 export const cambiarProducto = (id: string, cambio: Cambio) => request('PATCH', `/productos/${id}`, cambio)
 export const borrarProducto = (id: string) => request('DELETE', `/productos/${id}`)
-export const guardarPerfil = (perfil: Perfil) => request<{ perfil: Perfil; porciones: Porciones }>('PUT', '/perfil', perfil)
+export const guardarPerfil = (perfil: Perfil) => request<{ perfil: Perfil; porciones: Porciones; guia: Guia | null }>('PUT', '/perfil', perfil)
 export const cocinar = (modo: Modo, antojo: string) => request<{ recetas: Receta[] }>('POST', '/cocinar', { modo, antojo })
 export const guardarReceta = (receta: Receta) => request<RecetaGuardada>('POST', '/recetas', receta)
 export const borrarReceta = (id: string) => request('DELETE', `/recetas/${id}`)
+export const anotar = ({ id, ...comida }: Comida) => request('PUT', `/comidas/${id}`, comida)
+export const borrarComida = (id: string) => request('DELETE', `/comidas/${id}`)
+export const producto = (codigo: string) => request<Marca>('GET', `/producto/${codigo}`)
+export const guardarProducto = (codigo: string, nombre: string, kcal: number) => request<Marca>('PUT', `/producto/${codigo}`, { nombre, kcal })
+export const marcas = (q: string) => request<{ productos: Marca[] }>('GET', `/marcas?q=${encodeURIComponent(q)}`)
+export const estimar = (texto: string) => request<Estimado>('POST', '/estimar', { texto })
 
 const fotos = new Map<string, Promise<string>>()
 /** URL local de la foto del platillo. El navegador la conserva, también sin señal. */

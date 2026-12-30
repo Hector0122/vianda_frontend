@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import * as api from '../api'
 import { intentar, Spinner } from '../components'
+import { fechaDe, miles, nueva } from '../diario'
 import { dibujo, repartir } from '../lib'
-import { agregarProducto, guardarReceta } from '../store'
+import { agregarProducto, anotar, guardarReceta } from '../store'
 import type { Modo, Producto, Receta, Todo } from '../types'
 
 const APARATO = { horno: 'Horno freidora', microondas: 'Microondas', ambos: 'Horno y microondas', ninguno: 'Sin cocinar' }
@@ -18,7 +19,7 @@ const ANTOJOS = [
 ]
 
 // Las sugerencias sobreviven a cambiar de pestaña y a recargar (la app se actualiza sola).
-const IDEAS = 'vianda.ideas.1' // cambia cuando cambia la forma de Receta
+const IDEAS = 'vianda.ideas.2' // cambia cuando cambia la forma de Receta
 let ultimas: { modo: Modo; recetas: Receta[] } = { modo: 'casa', recetas: [] }
 try {
   ultimas = JSON.parse(sessionStorage.getItem(IDEAS) ?? 'null') ?? ultimas
@@ -64,6 +65,55 @@ function Portada({ r, grupo, dibujos }: { r: Receta; grupo: string; dibujos: str
   )
 }
 
+const PARTES = [
+  { label: '¼', n: 0.25, dicho: 'un cuarto' },
+  { label: '½', n: 0.5, dicho: 'la mitad' },
+  { label: '¾', n: 0.75, dicho: 'tres cuartos' },
+  { label: 'Toda', n: 1, dicho: '' },
+]
+
+/** "La hice": cuánto comió de ella. Lo que quedó se anota otro día como "ya estaba hecha". */
+function LaHice({ r }: { r: Receta }) {
+  const [abierto, setAbierto] = useState(false)
+  const [yaEstaba, setYaEstaba] = useState(false)
+  if (!abierto)
+    return (
+      <button type="button" className="boton chico primario" onClick={() => setAbierto(true)}>
+        La hice
+      </button>
+    )
+  return (
+    <div className="anotando hice">
+      <strong>¿Cuánto comiste?</strong>
+      <div className="partes">
+        {PARTES.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            className="boton"
+            aria-label={`${p.dicho || 'toda'}, unas ${miles(r.calorias.total * p.n)} calorías`}
+            onClick={() => {
+              const nombre = p.dicho ? `${r.nombre} (${p.dicho})` : r.nombre
+              void intentar(anotar(nueva(fechaDe(), { nombre, kcal: r.calorias.total * p.n, fuente: 'receta', cocine: yaEstaba ? null : r.nombre })), 'Anotado en Hoy')
+              setAbierto(false)
+              setYaEstaba(false)
+            }}
+          >
+            {p.label}
+            <small>≈ {miles(r.calorias.total * p.n)}</small>
+          </button>
+        ))}
+      </div>
+      <label className="ya">
+        <input type="checkbox" checked={yaEstaba} onChange={(e) => setYaEstaba(e.target.checked)} /> Ya estaba hecha, comí lo que quedó
+      </label>
+      <button type="button" className="boton chico" onClick={() => setAbierto(false)}>
+        Cancelar
+      </button>
+    </div>
+  )
+}
+
 export function Tarjeta({ r, productos, children }: { r: Receta; productos: Producto[]; children: React.ReactNode }) {
   const { tienes, faltan } = repartir(r, productos)
   const porAgregar = faltan.filter((i) => !i.enLista)
@@ -90,7 +140,7 @@ export function Tarjeta({ r, productos, children }: { r: Receta; productos: Prod
           <Portada r={r} grupo={tienes.find((i) => i.enLista?.grupo !== 'extra')?.enLista?.grupo ?? 'verdura'} dibujos={dibujos} />
           <strong className="display">{r.nombre}</strong>
           <span className="tenue">
-            {r.minutos} min · {APARATO[r.aparato]}
+            ≈ {miles(r.calorias.total)} kcal · {r.minutos} min · {APARATO[r.aparato]}
             {faltan.length ? '' : ' · Tienes todo'}
           </span>
           {faltan.length > 0 && (
@@ -108,8 +158,23 @@ export function Tarjeta({ r, productos, children }: { r: Receta; productos: Prod
             <li key={i}>{p}</li>
           ))}
         </ol>
+        <h3>Calorías</h3>
+        <ul className="desglose">
+          {r.calorias.detalle
+            .filter((d) => d.kcal > 0)
+            .sort((a, b) => b.kcal - a.kcal)
+            .map((d) => (
+              <li key={d.producto}>
+                {d.producto} <span className="contador">≈ {miles(d.kcal)}</span>
+              </li>
+            ))}
+        </ul>
+        <p className="tenue">
+          Es toda la receta, estimado con tablas del USDA.{r.calorias.sinDato.length > 0 && ` Falta contar: ${r.calorias.sinDato.join(', ')}.`}
+        </p>
       </details>
       <div className="acciones">
+        <LaHice r={r} />
         {porAgregar.length > 0 && (
           <Accion
             texto="Agregar lo que falta al mandado"
