@@ -1,7 +1,7 @@
 // Anotar algo que se comió o se tomó: por nombre, por código o escribiendo las calorías.
 import { mdiBarcodeScan, mdiClose, mdiMinus, mdiPlus } from '@mdi/js'
 import { useState } from 'react'
-import { sugerir, type Alimento } from '../../../worker/src/alimentos'
+import { alimento, parecidos, sugerir, type Alimento } from '../../../worker/src/alimentos'
 import * as api from '../api'
 import { ApiError } from '../api'
 import { intentar, Spinner } from '../components'
@@ -17,6 +17,7 @@ type Paso =
   | { en: 'camara' }
   | { en: 'esperar'; que: string }
   | { en: 'medir'; nombre: string; opciones: Opcion[]; fuente: Comida['fuente']; deOFF?: boolean }
+  | { en: 'sinCalorias'; producto: Marca }
   | { en: 'marcas'; lista: Marca[] }
   | { en: 'estimado'; de: Estimado }
   | { en: 'mano'; nombre: string; codigo?: string; aviso?: string }
@@ -56,7 +57,13 @@ export function Anotar({ fecha, comidas }: { fecha: string; comidas: Comida[] })
       setError((e as Error).message)
     }
   }
-  const medir = (m: Marca): Paso => ({ en: 'medir', nombre: m.marca && !m.nombre.toLowerCase().includes(m.marca.toLowerCase()) ? `${m.nombre} (${m.marca})` : m.nombre, opciones: opcionesDeMarca(m), fuente: 'etiqueta', deOFF: m.kcal100 !== null })
+  const medir = (m: Marca): Paso => {
+    const nombre = m.marca && !m.nombre.toLowerCase().includes(m.marca.toLowerCase()) ? `${m.nombre} (${m.marca})` : m.nombre
+    const parecido = m.alimento && alimento(m.alimento)
+    if (parecido) return { en: 'medir', nombre, opciones: opcionesDe(parecido), fuente: 'tabla' }
+    if (m.kcal100 === null && m.kcalUna === null) return { en: 'sinCalorias', producto: { ...m, nombre } }
+    return { en: 'medir', nombre, opciones: opcionesDeMarca(m), fuente: 'etiqueta', deOFF: m.kcal100 !== null }
+  }
   const conCodigo = (codigo: string) =>
     pedir('Buscando el producto…', async () => {
       try {
@@ -79,11 +86,37 @@ export function Anotar({ fecha, comidas }: { fecha: string; comidas: Comida[] })
         onCerrar={volver}
         onListo={(nombre, n) => {
           // Un código nuevo se recuerda para la próxima; si eso falla, lo comido se anota igual.
-          if (paso.codigo) void intentar(api.guardarProducto(paso.codigo, nombre, n))
+          if (paso.codigo) void intentar(api.guardarProducto(paso.codigo, nombre, { kcal: n }))
           listo(nueva(fecha, { nombre, kcal: n, fuente: 'mano' }))
         }}
       />
     )
+  if (paso.en === 'sinCalorias') {
+    const { codigo, nombre } = paso.producto
+    const como = parecidos(nombre)
+    return (
+      <section className="tarjeta anotando">
+        <h2>{nombre}</h2>
+        <p className="tenue">Open Food Facts lo conoce, pero nadie le ha puesto sus calorías.{como.length > 0 && ' ¿Se parece a esto?'}</p>
+        <ul className="lista">
+          {como.map((x) => (
+            <Conocido
+              key={x.id}
+              x={x}
+              onElegir={() => {
+                void intentar(api.guardarProducto(codigo, nombre, { alimento: x.id })) // la próxima vez ya lo sabe
+                setPaso({ en: 'medir', nombre, opciones: opcionesDe(x), fuente: 'tabla' })
+              }}
+            />
+          ))}
+        </ul>
+        <div className="acciones">
+          <Quitar onClick={() => setPaso({ en: 'mano', nombre, codigo })} texto="Escribir las calorías" />
+          <Quitar onClick={volver} texto="Cancelar" />
+        </div>
+      </section>
+    )
+  }
   if (paso.en === 'marcas')
     return (
       <section className="tarjeta anotando">

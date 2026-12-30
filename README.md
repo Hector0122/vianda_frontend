@@ -19,7 +19,7 @@ Qué cocinar con lo que hay en casa, usando solo horno freidora y microondas, y 
 - **Hoy**: lo que comiste y el agua, por día. Se anota por nombre (busca en la tabla, sin señal), con "La hice" en una receta,
   con el código de barras (el lector de Chrome en Android, `web/src/screens/Escaner.tsx`), por marca, contándolo ("2 tacos y una coca") o
   con las calorías a mano. Marcas y códigos vienen de [Open Food Facts](https://world.openfoodfacts.org) (ODbL): solo se les manda el
-  código o lo buscado. Un código que no tienen se da de alta aquí. Anotar y borrar funcionan sin señal.
+  código o lo buscado. Un código que no tienen, o que tienen sin calorías, se completa aquí una vez. Anotar y borrar funcionan sin señal.
 - **Guía del día** (`worker/src/guia.ts`): reposo + pasos y ejercicio de la última semana en Vital, o la actividad de Mi plato
   si no hay. Nunca baja del gasto en reposo ni de 1,500, y con peso muy bajo no recorta.
 - **Mi plato**: peso, altura, edad, actividad y objetivo → porciones en palmas y puños (`worker/src/porciones.ts`).
