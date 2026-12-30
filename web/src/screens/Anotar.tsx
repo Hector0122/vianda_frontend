@@ -62,7 +62,8 @@ export function Anotar({ fecha, comidas }: { fecha: string; comidas: Comida[] })
       try {
         return medir(await api.producto(codigo))
       } catch (e) {
-        if (e instanceof ApiError && e.status !== 401) return { en: 'mano', nombre: '', codigo, aviso: e.message }
+        // Solo se da de alta el que no existe; si nada más falló la búsqueda, no.
+        if (e instanceof ApiError && e.status !== 401) return { en: 'mano', nombre: '', codigo: e.status === 404 ? codigo : undefined, aviso: e.message }
         throw e
       }
     })

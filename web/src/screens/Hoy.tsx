@@ -87,7 +87,7 @@ export function Hoy({ datos: { comidas, guia, perfil } }: { datos: Todo }) {
           {comio.map((c) => (
             <li key={c.id} className="comida">
               <span className="dibujo" aria-hidden="true">
-                {c.fuente === 'receta' ? '🍳' : dibujo(c.nombre, 'ocasional')}
+                {c.fuente === 'receta' ? '🍳' : dibujo(c.nombre.split(',')[0], 'ocasional')}
               </span>
               <span className="nombre">
                 {c.nombre}

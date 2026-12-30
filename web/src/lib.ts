@@ -12,6 +12,12 @@ export const GRUPOS: { key: Grupo; label: string }[] = [
 
 // El primero que coincide gana: "crema cacahuate" es cacahuate, no crema.
 const DIBUJOS = Object.entries({
+  '🌮': 'taco',
+  '🌯': 'burrito',
+  '🍔': 'hamburguesa',
+  '🍕': 'pizza',
+  '🥪': 'sandwich|torta',
+  '🍺': 'cerveza',
   '🥜': 'cacahuate|nuez|almendra',
   '🥫': 'lata|atun|sardina|catsup|consome',
   '🍜': 'maruchan|sopa|pasta|espagueti|fideo',
@@ -64,7 +70,7 @@ const DIBUJOS = Object.entries({
   '🍯': 'miel',
   '🍪': 'galleta',
   '🍫': 'chocolate',
-  '🥤': 'refresco|coca',
+  '🥤': 'refresco|coca|soda',
   '🧼': 'jabon|detergente|cloro|suavizante',
   '🧴': 'desodorante|shampoo|champu',
   '🧻': 'papel|servilleta',

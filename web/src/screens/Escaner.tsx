@@ -5,12 +5,12 @@ import { leerCodigo } from '../diario'
 interface Lector {
   detect(v: HTMLVideoElement): Promise<{ rawValue: string; format: string }[]>
 }
-const BarcodeDetector = (globalThis as { BarcodeDetector?: new (o: { formats: string[] }) => Lector }).BarcodeDetector
+const lectorDe = () => (globalThis as { BarcodeDetector?: new (o: { formats: string[] }) => Lector }).BarcodeDetector
 
 /** La cámara buscando un código de barras. Los números también se pueden escribir. */
 export function Escaner({ onCodigo, onCerrar }: { onCodigo: (codigo: string) => void; onCerrar: () => void }) {
   const video = useRef<HTMLVideoElement>(null)
-  const [problema, setProblema] = useState(BarcodeDetector ? '' : 'Este navegador no lee códigos con la cámara.')
+  const [problema, setProblema] = useState(() => (lectorDe() ? '' : 'Este navegador no lee códigos con la cámara.'))
   const [viendo, setViendo] = useState(false)
   const [escrito, setEscrito] = useState('')
   const avisar = useRef(onCodigo)
@@ -18,6 +18,7 @@ export function Escaner({ onCodigo, onCerrar }: { onCodigo: (codigo: string) => 
   const codigo = leerCodigo(escrito)
 
   useEffect(() => {
+    const BarcodeDetector = lectorDe()
     if (!BarcodeDetector) return
     let vivo = true
     let camara: MediaStream | undefined
